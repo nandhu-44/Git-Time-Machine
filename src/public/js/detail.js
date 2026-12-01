@@ -2,6 +2,7 @@
 
 import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, bytes, plural, icons, copyText, loading, errorBox, empty, WORKTREE } from "./ui.js";
 import { mountChanges } from "./diff.js";
+import { detectLanguage, highlightLine } from "./highlight.js";
 
 const enc = (p) => p.split("/").map(encodeURIComponent).join("/");
 
@@ -178,13 +179,15 @@ export function renderDetail(pane, app, hash, initial = {}) {
         <button class="btn btn-sm" data-act="file-history">${raw(icons.history)} History</button>
         ${blob.binary ? "" : html`<button class="btn btn-sm" data-act="copy-file">${raw(icons.copy)} Copy</button>`}
       </div>
-      ${blob.binary ? empty("Binary file", "Binary content is not displayed.") : raw(codeTable(lines, bl))}
+      ${blob.binary ? empty("Binary file", "Binary content is not displayed.") : raw(codeTable(lines, bl, path))}
       ${blob.truncated ? html`<div class="diff-note">File truncated (showing the first 2 MB)</div>` : ""}`);
     body._content = blob.content;
   }
 
-  function codeTable(lines, bl) {
+  function codeTable(lines, bl, path) {
     const limit = 20000;
+    const lang = detectLanguage(path);
+    let hlState = null;
     let out = `<table class="code-view${bl ? " blame" : ""}"><tbody>`;
     let prev = null;
     let now = Date.now() / 1000;
@@ -202,7 +205,9 @@ export function renderDetail(pane, app, hash, initial = {}) {
           first ? `<a href="#/commit/${h}" title="${esc(c.subject || "")}"><span class="sha">${short(h)}</span><span class="who">${esc(c.author || "")}</span><span class="when">${c.date ? esc(relTime(c.date)) : ""}</span></a>` : ""
         }</td>`;
       }
-      out += `<tr>${gutter}<td class="ln" data-n="${i + 1}"></td><td class="code">${esc(lines[i]) || " "}</td></tr>`;
+      const res = highlightLine(lines[i], lang, hlState);
+      hlState = res.state;
+      out += `<tr>${gutter}<td class="ln" data-n="${i + 1}"></td><td class="code">${res.html || " "}</td></tr>`;
     }
     out += "</tbody></table>";
     if (lines.length > limit) out += `<div class="diff-note">Showing the first ${limit.toLocaleString()} lines</div>`;

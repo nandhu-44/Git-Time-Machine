@@ -48,6 +48,14 @@
   --heat-2: #f8a28c;
   --heat-3: #f3734f;
   --heat-4: #d8401d;
+  --tok-keyword: #cf222e;
+  --tok-string: #0a3069;
+  --tok-function: #8250df;
+  --tok-number: #0550ae;
+  --tok-comment: #6e7781;
+  --tok-type: #953800;
+  --tok-tag: #116329;
+  --tok-attr: #0550ae;
   color-scheme: light;
 }
 
@@ -86,6 +94,14 @@
   --heat-2: #7f2f1d;
   --heat-3: #c54424;
   --heat-4: #ff6a4a;
+  --tok-keyword: #ff7b72;
+  --tok-string: #a5d6ff;
+  --tok-function: #d2a8ff;
+  --tok-number: #79c0ff;
+  --tok-comment: #8b949e;
+  --tok-type: #ffa657;
+  --tok-tag: #7ee787;
+  --tok-attr: #79c0ff;
   color-scheme: dark;
 }
 
@@ -125,6 +141,14 @@
     --heat-2: #7f2f1d;
     --heat-3: #c54424;
     --heat-4: #ff6a4a;
+    --tok-keyword: #ff7b72;
+    --tok-string: #a5d6ff;
+    --tok-function: #d2a8ff;
+    --tok-number: #79c0ff;
+    --tok-comment: #8b949e;
+    --tok-type: #ffa657;
+    --tok-tag: #7ee787;
+    --tok-attr: #79c0ff;
     color-scheme: dark;
   }
 }
@@ -1449,6 +1473,39 @@ mark.del {
   background: var(--del-mark);
   color: inherit;
   border-radius: 2px;
+}
+
+.tok-keyword {
+  color: var(--tok-keyword);
+}
+
+.tok-string {
+  color: var(--tok-string);
+}
+
+.tok-function {
+  color: var(--tok-function);
+}
+
+.tok-number {
+  color: var(--tok-number);
+}
+
+.tok-comment {
+  color: var(--tok-comment);
+  font-style: italic;
+}
+
+.tok-type {
+  color: var(--tok-type);
+}
+
+.tok-tag {
+  color: var(--tok-tag);
+}
+
+.tok-attr {
+  color: var(--tok-attr);
 }
 
 .diff tr.hunk td {

@@ -1,6 +1,7 @@
 // Changed-file list with lazily loaded, unified or side-by-side diffs.
 
 import { api, html, raw, esc, icons, plural, storage, $, $$, loading, errorBox, WORKTREE } from "./ui.js";
+import { detectLanguage, highlightLine } from "./highlight.js";
 
 const STATUS = {
   A: ["added", "Added"],
@@ -49,9 +50,9 @@ function parsePatch(text) {
 
 const TOKEN = /\w+|\s+|[^\w\s]/g;
 
-/** Highlight the changed middle of a removed/added line pair (token prefix/suffix). */
-function wordDiff(a, b) {
-  if (a.length > 400 || b.length > 400) return [esc(a), esc(b)];
+/** Find the changed middle character range of a removed/added line pair (token prefix/suffix). */
+function wordDiffRanges(a, b) {
+  if (a.length > 400 || b.length > 400) return [null, null];
   const ta = a.match(TOKEN) || [];
   const tb = b.match(TOKEN) || [];
   let p = 0;
@@ -61,35 +62,37 @@ function wordDiff(a, b) {
   const changedA = ta.length - p - s;
   const changedB = tb.length - p - s;
   // Mostly-different lines read better without highlights.
-  if (changedA > ta.length * 0.7 && changedB > tb.length * 0.7) return [esc(a), esc(b)];
-  const mark = (t, cls) => {
-    const mid = t.slice(p, t.length - s).join("");
-    return esc(t.slice(0, p).join("")) + (mid ? `<mark class="${cls}">${esc(mid)}</mark>` : "") + esc(t.slice(t.length - s).join(""));
+  if (changedA > ta.length * 0.7 && changedB > tb.length * 0.7) return [null, null];
+  const range = (t, cls) => {
+    const start = t.slice(0, p).join("").length;
+    const len = t.slice(p, t.length - s).join("").length;
+    return len ? { start, end: start + len, cls } : null;
   };
-  return [mark(ta, "del"), mark(tb, "ins")];
+  return [range(ta, "del"), range(tb, "ins")];
 }
 
-/** Pair runs of removed lines with the added lines that follow them. */
-function withWordDiff(lines) {
-  const out = lines.map((l) => ({ ...l, html: esc(l.text) }));
-  for (let i = 0; i < out.length; ) {
-    if (out[i].t !== "-") {
+/** Pair runs of removed lines with the added lines that follow them and compute word-diff marks. */
+function computeMarks(lines, maxLen) {
+  const marks = new Array(Math.min(lines.length, maxLen)).fill(null);
+  for (let i = 0; i < lines.length && i < maxLen; ) {
+    if (lines[i].t !== "-") {
       i++;
       continue;
     }
     let j = i;
-    while (j < out.length && out[j].t === "-") j++;
+    while (j < lines.length && lines[j].t === "-") j++;
     let k = j;
-    while (k < out.length && out[k].t === "+") k++;
+    while (k < lines.length && lines[k].t === "+") k++;
     const pairs = Math.min(j - i, k - j);
     for (let x = 0; x < pairs; x++) {
-      const [d, a] = wordDiff(out[i + x].text, out[j + x].text);
-      out[i + x].html = d;
-      out[j + x].html = a;
+      if (i + x >= maxLen && j + x >= maxLen) break;
+      const [d, a] = wordDiffRanges(lines[i + x].text, lines[j + x].text);
+      if (i + x < maxLen) marks[i + x] = d;
+      if (j + x < maxLen) marks[j + x] = a;
     }
     i = k;
   }
-  return out;
+  return marks;
 }
 
 // ------------------------------------------------------------------ rendering
@@ -98,41 +101,66 @@ function hunkRow(h, cols) {
   return `<tr class="hunk"><td class="ln" colspan="${cols - 1}"></td><td class="code">${esc(h.header.replace(/ @@.*$/, " @@"))}<span class="section">${esc(h.section)}</span></td></tr>`;
 }
 
-function renderUnified(hunks, limit) {
+function renderUnified(hunks, limit, lang) {
   let rows = "";
   let count = 0;
   for (const h of hunks) {
     rows += hunkRow(h, 3);
-    for (const l of withWordDiff(h.lines)) {
+    const remaining = limit - count;
+    const marks = computeMarks(h.lines, remaining);
+    let oldState = null;
+    let newState = null;
+    for (let i = 0; i < h.lines.length; i++) {
       if (count++ >= limit) return { rows, cut: true };
+      const l = h.lines[i];
       if (l.t === "\\") {
         rows += `<tr class="note"><td class="ln"></td><td class="ln"></td><td class="code">${esc(l.text)}</td></tr>`;
         continue;
       }
+      let rendered;
+      if (l.t === "-") {
+        const res = highlightLine(l.text, lang, oldState, marks[i]);
+        rendered = res.html;
+        oldState = res.state;
+      } else if (l.t === "+") {
+        const res = highlightLine(l.text, lang, newState, marks[i]);
+        rendered = res.html;
+        newState = res.state;
+      } else {
+        const res = highlightLine(l.text, lang, newState);
+        rendered = res.html;
+        oldState = res.state;
+        newState = res.state;
+      }
       const cls = l.t === "+" ? "add" : l.t === "-" ? "del" : "ctx";
-      rows += `<tr class="${cls}"><td class="ln" data-n="${l.o ?? ""}"></td><td class="ln" data-n="${l.n ?? ""}"></td><td class="code"><span class="sign">${l.t === " " ? " " : l.t}</span>${l.html}</td></tr>`;
+      rows += `<tr class="${cls}"><td class="ln" data-n="${l.o ?? ""}"></td><td class="ln" data-n="${l.n ?? ""}"></td><td class="code"><span class="sign">${l.t === " " ? " " : l.t}</span>${rendered}</td></tr>`;
     }
   }
   return { rows, cut: false };
 }
 
-function renderSplit(hunks, limit) {
+function renderSplit(hunks, limit, lang) {
   let rows = "";
   let count = 0;
-  const cell = (l, side) => {
+  const cell = (l, side, lineHtml) => {
     if (!l) return `<td class="ln blank"></td><td class="code blank"></td>`;
     const cls = l.t === "+" ? "add" : l.t === "-" ? "del" : "ctx";
     const num = side === "old" ? l.o : l.n;
-    return `<td class="ln ${cls}" data-n="${num ?? ""}"></td><td class="code ${cls}">${l.html}</td>`;
+    return `<td class="ln ${cls}" data-n="${num ?? ""}"></td><td class="code ${cls}">${lineHtml}</td>`;
   };
   for (const h of hunks) {
     rows += `<tr class="hunk"><td class="ln"></td><td class="code" colspan="3">${esc(h.header.replace(/ @@.*$/, " @@"))}<span class="section">${esc(h.section)}</span></td></tr>`;
-    const lines = withWordDiff(h.lines.filter((l) => l.t !== "\\"));
+    const lines = h.lines.filter((l) => l.t !== "\\");
+    let oldState = null;
+    let newState = null;
     for (let i = 0; i < lines.length; ) {
       if (count >= limit) return { rows, cut: true };
       const l = lines[i];
       if (l.t === " ") {
-        rows += `<tr>${cell(l, "old")}${cell(l, "new")}</tr>`;
+        const res = highlightLine(l.text, lang, newState);
+        oldState = res.state;
+        newState = res.state;
+        rows += `<tr>${cell(l, "old", res.html)}${cell(l, "new", res.html)}</tr>`;
         i++;
         count++;
         continue;
@@ -143,8 +171,25 @@ function renderSplit(hunks, limit) {
       while (k < lines.length && lines[k].t === "+") k++;
       const dels = lines.slice(i, j);
       const adds = lines.slice(j, k);
-      for (let x = 0; x < Math.max(dels.length, adds.length); x++) {
-        rows += `<tr>${cell(dels[x], "old")}${cell(adds[x], "new")}</tr>`;
+      const total = Math.max(dels.length, adds.length);
+      for (let x = 0; x < total; x++) {
+        if (count >= limit) return { rows, cut: true };
+        const d = dels[x];
+        const a = adds[x];
+        const [dMark, aMark] = d && a ? wordDiffRanges(d.text, a.text) : [null, null];
+        let dHtml = "";
+        let aHtml = "";
+        if (d) {
+          const res = highlightLine(d.text, lang, oldState, dMark);
+          dHtml = res.html;
+          oldState = res.state;
+        }
+        if (a) {
+          const res = highlightLine(a.text, lang, newState, aMark);
+          aHtml = res.html;
+          newState = res.state;
+        }
+        rows += `<tr>${cell(d, "old", dHtml)}${cell(a, "new", aHtml)}</tr>`;
         count++;
       }
       i = k;
@@ -153,11 +198,12 @@ function renderSplit(hunks, limit) {
   return { rows, cut: false };
 }
 
-function renderPatch(text, { split = false, limit = MAX_LINES } = {}) {
+export function renderPatch(text, { split = false, limit = MAX_LINES, path = "" } = {}) {
   const { hunks, binary } = parsePatch(text);
   if (binary) return `<div class="diff-note">Binary file changed</div>`;
   if (!hunks.length) return `<div class="diff-note">No content changes (mode change, rename or whitespace only)</div>`;
-  const { rows, cut } = split ? renderSplit(hunks, limit) : renderUnified(hunks, limit);
+  const lang = detectLanguage(path);
+  const { rows, cut } = split ? renderSplit(hunks, limit, lang) : renderUnified(hunks, limit, lang);
   return (
     `<table class="diff ${split ? "split" : "unified"}"><colgroup>${split ? '<col class="c-ln"><col><col class="c-ln"><col>' : '<col class="c-ln"><col class="c-ln"><col>'}</colgroup><tbody>${rows}</tbody></table>` +
     (cut ? `<div class="diff-note"><button class="btn btn-sm" data-act="all-lines">Show all lines</button></div>` : "")
@@ -280,7 +326,7 @@ export async function mountChanges(el, opts) {
       </div>`;
     $(".file-body", sec).innerHTML =
       String(tools) +
-      renderPatch(res.patch, { split: state.split, limit: sec._all ? Infinity : MAX_LINES }) +
+      renderPatch(res.patch, { split: state.split, limit: sec._all ? Infinity : MAX_LINES, path: f.path }) +
       (res.truncated ? `<div class="diff-note">Diff truncated (too large to display)</div>` : "");
   }
 

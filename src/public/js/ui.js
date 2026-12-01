@@ -131,13 +131,15 @@ export function avatar(name, email, size = 20) {
 }
 
 // A failed avatar image is simply removed, revealing the initials underneath.
-document.addEventListener(
-  "error",
-  (e) => {
-    if (e.target instanceof HTMLImageElement && e.target.parentElement?.classList.contains("avatar")) e.target.remove();
-  },
-  true,
-);
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "error",
+    (e) => {
+      if (e.target instanceof HTMLImageElement && e.target.parentElement?.classList.contains("avatar")) e.target.remove();
+    },
+    true,
+  );
+}
 
 // ------------------------------------------------------------------ refs
 
