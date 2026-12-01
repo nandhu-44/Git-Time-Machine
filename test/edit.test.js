@@ -405,3 +405,21 @@ test("commits with an unreadable author line are never rewritten with someone el
     fx.cleanup();
   }
 });
+
+test("edits that change nothing are refused instead of rewriting every later commit", async () => {
+  const fx = makeRepo();
+  try {
+    const repo = await openRepo(fx.root);
+    const before = fx.git("rev-parse", "main");
+    const same = { name: "Ada Lovelace", email: "ada@example.com" };
+    await assert.rejects(planEdit(repo, { type: "author", commit: fx.A, author: same }), /Nothing to change/);
+    await assert.rejects(planEdit(repo, { type: "author", commit: fx.A, author: { ...same, date: 1700000060 } }), /Nothing to change/);
+    await assert.rejects(planEdit(repo, { type: "reword", commit: fx.B, message: "B: change two\n\n" }), /Nothing to change/);
+    // Changing only the date is a real edit ("Change date" in the UI).
+    const plan = await planEdit(repo, { type: "author", commit: fx.A, author: { ...same, date: 1600000000 } });
+    assert.match(plan.summary, /Change the date of "A: add f"/);
+    assert.equal(fx.git("rev-parse", "main"), before, "planning changes nothing");
+  } finally {
+    fx.cleanup();
+  }
+});

@@ -1,6 +1,6 @@
 // History view: virtualised commit list with graph + commit detail pane.
 
-import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, plural, empty, errorBox, loading, icons, storage, copyText, openContextMenu, WORKTREE } from "./ui.js";
+import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, plural, empty, errorBox, loading, icons, storage, toast, copyText, openContextMenu, WORKTREE } from "./ui.js";
 import { createLayout, layout, rowSvg, LANE_W } from "./graph.js";
 import { renderDetail } from "./detail.js";
 import { openEdit } from "./edit.js";
@@ -268,15 +268,28 @@ export function createHistory(app) {
     app.navigate(`#/commit/${c.hash}`);
   });
 
-  rows.addEventListener("contextmenu", (e) => {
-    const r = e.target.closest(".row");
+  // Listen on the scroller, which holds keyboard focus, so Shift+F10 / the Menu key opens the menu for the selected row.
+  $(".log-scroll", el).addEventListener("contextmenu", (e) => {
+    const keyboard = e.clientX === 0 && e.clientY === 0;
+    const r = e.target.closest(".row") || (keyboard && s.selected >= 0 ? $(`.row[data-i="${s.selected}"]`, rows) : null);
     if (!r) return;
     const i = Number(r.dataset.i);
     const c = s.commits[i];
     if (!c) return;
     s.selected = i;
     paint(true);
+    // paint() re-renders the rows, so look the row up again to anchor a keyboard-opened menu.
+    const anchor = keyboard ? $(`.row[data-i="${i}"]`, rows) : null;
     const isHead = app.repo?.head && c.hash === app.repo.head;
+    // The "Uncommitted changes" row is not a commit: no SHA to copy and nothing to edit.
+    const isWt = c.hash === WORKTREE || c.worktree;
+    if (isWt) {
+      openContextMenu(e, [
+        { label: "Open changes", icon: icons.file, onClick: () => app.navigate(`#/commit/${WORKTREE}`) },
+        app.repo?.head ? { label: "Compare HEAD to working tree", icon: icons.compare, onClick: () => app.navigate(`#/compare/HEAD..${WORKTREE}`) } : null,
+      ], anchor);
+      return;
+    }
     openContextMenu(e, [
       { label: "Open commit", icon: icons.file, onClick: () => app.navigate(`#/commit/${c.hash}`) },
       "sep",
@@ -308,16 +321,19 @@ export function createHistory(app) {
             label: "Edit commit",
             cls: "warn",
             onClick: async () => {
+              // The list row has no message body, so a failed load must not open a Reword form without it.
+              let full;
               try {
-                const full = (await api("commit", { rev: c.hash })).commit;
-                openEdit(app, full);
-              } catch {
-                openEdit(app, c);
+                full = (await api("commit", { rev: c.hash })).commit;
+              } catch (err) {
+                toast(`Could not load the commit: ${err.message}`, "error");
+                return;
               }
+              openEdit(app, full);
             },
           }
         : null,
-    ]);
+    ], anchor);
   });
 
   head.addEventListener("click", (e) => {

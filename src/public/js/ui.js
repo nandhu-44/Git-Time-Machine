@@ -257,8 +257,9 @@ export function closeContextMenu() {
 /**
  * Show a floating context menu at the pointer location.
  * items: Array<{ label, icon?, cls?, onClick } | "sep">
+ * anchorEl: where to show the menu when it was opened from the keyboard (defaults to the event target).
  */
-export function openContextMenu(e, items) {
+export function openContextMenu(e, items, anchorEl = null) {
   if (typeof document === "undefined") return;
   const list = items.filter(Boolean);
   if (!list.length) return;
@@ -278,9 +279,15 @@ export function openContextMenu(e, items) {
   );
   document.body.append(menu);
 
+  // Opened from the keyboard (Shift+F10 or the Menu key) there is no pointer position: anchor to the element.
+  const trigger = anchorEl || (e.target instanceof Element ? e.target : null);
+  const fromKeyboard = e.clientX === 0 && e.clientY === 0 && trigger;
+  const anchor = fromKeyboard ? trigger.getBoundingClientRect() : null;
+  const px = anchor ? anchor.left + Math.min(24, anchor.width / 2) : e.clientX;
+  const py = anchor ? anchor.bottom : e.clientY;
   const rect = menu.getBoundingClientRect();
-  const x = Math.max(8, Math.min(e.clientX, window.innerWidth - rect.width - 8));
-  const y = Math.max(8, Math.min(e.clientY, window.innerHeight - rect.height - 8));
+  const x = Math.max(8, Math.min(px, window.innerWidth - rect.width - 8));
+  const y = Math.max(8, Math.min(py, window.innerHeight - rect.height - 8));
   menu.style.left = `${x}px`;
   menu.style.top = `${y}px`;
 
@@ -316,9 +323,14 @@ export function openContextMenu(e, items) {
   window.addEventListener("scroll", onScroll, true);
   window.addEventListener("resize", onScroll);
 
+  const returnFocus = document.activeElement;
+  if (fromKeyboard) menu.querySelector(".ctx-item")?.focus();
+
   activeMenu = {
     cleanup() {
+      const hadFocus = menu.contains(document.activeElement);
       menu.remove();
+      if (hadFocus && returnFocus instanceof HTMLElement) returnFocus.focus({ preventScroll: true });
       document.removeEventListener("pointerdown", onDown, true);
       document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("scroll", onScroll, true);

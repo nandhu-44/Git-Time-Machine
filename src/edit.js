@@ -251,6 +251,8 @@ export async function planEdit(repo, op = {}) {
 
   if (type === "reword") {
     const message = checkMessage(op.message);
+    // A no-op rewrite would still give this commit and every later one new hashes (and a backup).
+    if (message.replace(/\s+$/, "") === tc.message.replace(/\s+$/, "")) fail("Nothing to change: the message is the same.");
     start = await commitTree(repo, { tree: tc.tree, parents: tc.parents, message, author: tc.author });
     plan.summary = `Reword "${tc.subject}" on ${branch}.`;
   } else if (type === "author") {
@@ -263,8 +265,9 @@ export async function planEdit(repo, op = {}) {
       if (!Number.isInteger(secs) || secs < 0 || secs > 253402300799) fail("Invalid author date");
       date = `${secs} ${tc.author.tz}`;
     }
-    start = await commitTree(repo, { tree: tc.tree, parents: tc.parents, message: tc.message, author: { name, email, date } });
     const sameAuthor = name === tc.author.name && email === tc.author.email;
+    if (sameAuthor && date === tc.author.date) fail("Nothing to change: the author and date are the same.");
+    start = await commitTree(repo, { tree: tc.tree, parents: tc.parents, message: tc.message, author: { name, email, date } });
     plan.summary = sameAuthor
       ? `Change the date of "${tc.subject}" on ${branch}.`
       : `Change the author of "${tc.subject}" on ${branch} to ${name} <${email}>.`;
