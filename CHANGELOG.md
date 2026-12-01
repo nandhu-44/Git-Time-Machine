@@ -15,6 +15,8 @@ _Released 2026-12-01_
 #### Fixes
 - The terminal shortcut help is dimmed, prints only once, and the duplicate "Press Ctrl+C to stop" hint is gone.
 
+**Contributors:** @nandhu-44, @dharamdan01
+
 ## v1.1.2
 
 _Released 2026-11-26_
