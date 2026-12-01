@@ -250,45 +250,84 @@ export async function mountChanges(el, opts) {
   };
   const { from = "", to } = opts;
 
-  async function load() {
-    el.innerHTML = String(loading("Loading changes"));
-    try {
-      state.data = await api("files", { from, to, ws: state.ws });
-    } catch (err) {
-      el.innerHTML = String(errorBox(err));
-      return;
-    }
-    draw();
+  let gen = 0;
+
+  function summaryHtml(files, additions, deletions) {
+    return html`${plural(files.length, "file")} changed
+      ${additions ? html`<span class="a">+${additions.toLocaleString()}</span>` : ""}
+      ${deletions ? html`<span class="d">−${deletions.toLocaleString()}</span>` : ""}`;
   }
 
-  function draw() {
-    const { files, additions, deletions } = state.data;
-    if (!files.length) {
-      el.innerHTML = `<div class="empty"><strong>No changes</strong><span>${state.ws ? "Only whitespace differs." : "Both sides have identical trees."}</span></div>`;
+  async function load({ preserve = false } = {}) {
+    const my = ++gen;
+    const openPaths = preserve
+      ? new Set(
+          $$(".file.open", el)
+            .map((s) => state.data?.files[Number(s.dataset.i)]?.path)
+            .filter(Boolean),
+        )
+      : null;
+    if (!preserve) el.innerHTML = String(loading("Loading changes"));
+    try {
+      const data = await api("files", { from, to, ws: state.ws });
+      if (my !== gen) return;
+      state.data = data;
+    } catch (err) {
+      if (my !== gen) return;
+      const box = preserve ? $(".files", el) : null;
+      if (box) box.innerHTML = String(errorBox(err));
+      else el.innerHTML = String(errorBox(err));
       return;
     }
-    el.innerHTML = String(html`
-      <div class="changes-bar">
-        <span class="summary">${plural(files.length, "file")} changed
-          ${additions ? html`<span class="a">+${additions.toLocaleString()}</span>` : ""}
-          ${deletions ? html`<span class="d">−${deletions.toLocaleString()}</span>` : ""}</span>
-        ${opts.note ? html`<span class="muted small">${opts.note}</span>` : ""}
-        <span class="spacer"></span>
-        <div class="seg" role="group" aria-label="Diff layout">
-          <button data-act="layout" data-split="0" aria-pressed="${!state.split}">Unified</button>
-          <button data-act="layout" data-split="1" aria-pressed="${state.split}">Split</button>
-        </div>
-        <label class="check" title="Ignore whitespace changes"><input type="checkbox" data-act="ws" ${state.ws ? "checked" : ""}> Hide whitespace</label>
-        <button class="btn btn-sm btn-ghost" data-act="expand-all">Expand all</button>
-      </div>
-      <div class="files">${files.map(
-        (f, i) => html`<section class="file" data-i="${i}">${fileHeader(f)}<div class="file-body" hidden></div></section>`,
-      )}</div>`);
+    draw({ preserve, openPaths });
+  }
 
-    // Open small change sets right away.
-    const total = additions + deletions;
-    const auto = files.length <= 8 && total <= 600 ? files.length : files.length <= 30 ? 1 : 0;
-    $$(".file", el).slice(0, auto).forEach((sec) => toggle(sec, true));
+  function draw({ preserve = false, openPaths = null } = {}) {
+    const { files, additions, deletions } = state.data;
+    const emptyMsg = `<div class="empty"><strong>No changes</strong><span>${state.ws ? "Only whitespace differs." : "Both sides have identical trees."}</span></div>`;
+    if (!files.length && !preserve && !state.ws) {
+      el.innerHTML = emptyMsg;
+      return;
+    }
+    if (preserve && $(".changes-bar", el)) {
+      $(".summary", el).innerHTML = String(summaryHtml(files, additions, deletions));
+      const box = $(".files", el);
+      box.innerHTML = files.length
+        ? String(files.map((f, i) => html`<section class="file" data-i="${i}">${fileHeader(f)}<div class="file-body" hidden></div></section>`))
+        : emptyMsg;
+      const expandBtn = $('[data-act="expand-all"]', el);
+      if (expandBtn) expandBtn.textContent = "Expand all";
+    } else {
+      el.innerHTML = String(html`
+        <div class="changes-bar">
+          <span class="summary">${summaryHtml(files, additions, deletions)}</span>
+          ${opts.note ? html`<span class="muted small">${opts.note}</span>` : ""}
+          <span class="spacer"></span>
+          <div class="seg" role="group" aria-label="Diff layout">
+            <button data-act="layout" data-split="0" aria-pressed="${!state.split}">Unified</button>
+            <button data-act="layout" data-split="1" aria-pressed="${state.split}">Split</button>
+          </div>
+          <label class="check" title="Ignore whitespace changes"><input type="checkbox" data-act="ws" ${state.ws ? "checked" : ""}> Hide whitespace</label>
+          <button class="btn btn-sm btn-ghost" data-act="expand-all">Expand all</button>
+        </div>
+        <div class="files">${
+          files.length
+            ? files.map((f, i) => html`<section class="file" data-i="${i}">${fileHeader(f)}<div class="file-body" hidden></div></section>`)
+            : raw(emptyMsg)
+        }</div>`);
+    }
+
+    if (!files.length) return;
+    if (openPaths) {
+      $$(".file", el).forEach((sec) => {
+        if (openPaths.has(files[Number(sec.dataset.i)].path)) toggle(sec, true);
+      });
+    } else {
+      // Open small change sets right away.
+      const total = additions + deletions;
+      const auto = files.length <= 8 && total <= 600 ? files.length : files.length <= 30 ? 1 : 0;
+      $$(".file", el).slice(0, auto).forEach((sec) => toggle(sec, true));
+    }
   }
 
   async function toggle(sec, open) {
@@ -338,12 +377,15 @@ export async function mountChanges(el, opts) {
     switch (t.dataset.act) {
       case "toggle":
         return toggle(sec);
-      case "layout":
-        state.split = t.dataset.split === "1";
+      case "layout": {
+        const next = t.dataset.split === "1";
+        if (next === state.split) return;
+        state.split = next;
         storage.set("split", state.split);
         $$("[data-act=layout]", el).forEach((b) => b.setAttribute("aria-pressed", String(b === t)));
         for (const s of $$(".file", el)) if (s._res) paint(s);
         return;
+      }
       case "expand-all": {
         const secs = $$(".file", el);
         const anyClosed = secs.some((s) => !s.classList.contains("open"));
@@ -366,7 +408,7 @@ export async function mountChanges(el, opts) {
     if (e.target.dataset.act === "ws") {
       state.ws = e.target.checked;
       storage.set("ignore-ws", state.ws);
-      load();
+      load({ preserve: true });
     }
   };
 
