@@ -159,12 +159,11 @@ async function main() {
   console.log(`  ${c.dim("url ")}  ${c.cyan(url)}`);
   if (actual !== port && port !== 0) console.log(`  ${c.dim(`port ${port} was busy, using ${actual}`)}`);
   console.log();
-  console.log(c.dim("  Press Ctrl+C to stop"));
-  console.log();
 
   if (values.open) openBrowser(url);
 
   let interactiveInput = false;
+  let shortcutsShown = false;
   if (process.stdin.isTTY && typeof process.stdin.setRawMode === "function") {
     try {
       process.stdin.setRawMode(true);
@@ -178,12 +177,14 @@ async function main() {
           }
           if (normalizedKey === "o") {
             openBrowser(url);
-          } else if (normalizedKey === "h") {
-            console.log("  Keyboard shortcuts:");
-            console.log("    o       Open browser");
-            console.log("    h       Show shortcuts");
-            console.log("    q       Quit server");
-            console.log("    Ctrl+C  Quit server");
+          } else if (normalizedKey === "h" && !shortcutsShown) {
+            shortcutsShown = true;
+            console.log(c.dim("  Keyboard shortcuts:"));
+            console.log(c.dim("    o       Open browser"));
+            console.log(c.dim("    h       Show shortcuts"));
+            console.log(c.dim("    q       Quit server"));
+            console.log(c.dim("    Ctrl+C  Quit server"));
+            console.log();
           }
         }
       };

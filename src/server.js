@@ -103,6 +103,14 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1" } = {}) 
       const res = await repo.blame(required(q, "rev"), required(q, "path"));
       return { ...res, avatars: attachAvatars(avatars, Object.values(res.commits)) };
     },
+    "GET /api/reflog": async (q) => {
+      const res = await repo.reflog({
+        ref: q.get("rev") || "HEAD",
+        skip: Number(q.get("skip")) || 0,
+        limit: Number(q.get("limit")) || 200,
+      });
+      return { ...res, avatars: attachAvatars(avatars, res.entries) };
+    },
     "GET /api/insights": async (q) => {
       const res = await repo.insights(q.get("rev") || undefined);
       return { ...res, avatars: attachAvatars(avatars, res.contributors) };

@@ -49,6 +49,15 @@ test("API returns JSON", async () => {
   assert.ok(data.avatars["1234+grace@users.noreply.github.com"].startsWith("https://avatars.githubusercontent.com/u/1234"));
 });
 
+test("GET /api/reflog returns reflog entries and avatars", async () => {
+  const res = await request("/api/reflog?limit=3");
+  assert.equal(res.status, 200);
+  const data = JSON.parse(res.body);
+  assert.equal(data.entries.length, 3);
+  assert.equal(data.entries[0].selector, "HEAD@{0}");
+  assert.equal(typeof data.entries[0].orphaned, "boolean");
+});
+
 test("history for a branch avoids URLs that ad blockers filter", async () => {
   // EasyPrivacy (used by uBlock Origin and others) blocks any URL containing "/log?ref=".
   const res = await request("/api/history?rev=main&limit=1");

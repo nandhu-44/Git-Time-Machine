@@ -1,6 +1,7 @@
 import { api, html, raw, $, $$, icons, toast, storage, WORKTREE } from "./ui.js";
 import { createHistory } from "./history.js";
 import { createCompare } from "./compare.js";
+import { createReflog } from "./reflog.js";
 import { createInsights } from "./insights.js";
 
 const app = {
@@ -205,6 +206,7 @@ function route() {
   const [, view = "", ...rest] = hash.split("/");
   let name = "history";
   if (view === "compare") name = "compare";
+  else if (view === "reflog") name = "reflog";
   else if (view === "insights") name = "insights";
 
   for (const a of $$("#tabs a")) a.classList.toggle("active", a.dataset.view === name);
@@ -227,6 +229,8 @@ function route() {
     }
   } else if (name === "compare") {
     app.views.compare.load(rest.join("/"));
+  } else if (name === "reflog") {
+    app.views.reflog.load();
   } else if (name === "insights") {
     app.views.insights.load();
   }
@@ -277,6 +281,7 @@ window.addEventListener("gtm-online", async () => {
     return;
   }
   app.views.history.reload();
+  app.views.reflog.invalidate();
   app.views.insights.invalidate();
   route();
   toast("Reconnected to git-tm", "success");
@@ -288,7 +293,9 @@ $("#banner").addEventListener("click", (e) => {
   $("#banner").hidden = true;
   if (act === "reload") {
     app.views.history.reload();
+    app.views.reflog.invalidate();
     app.views.insights.invalidate();
+    if (app.current === "reflog") app.views.reflog.load();
   }
 });
 
@@ -342,7 +349,7 @@ function onKey(e) {
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (pendingG) {
     pendingG = false;
-    const to = { h: "#/", c: "#/compare", i: "#/insights" }[e.key];
+    const to = { h: "#/", c: "#/compare", r: "#/reflog", i: "#/insights" }[e.key];
     if (to) {
       e.preventDefault();
       return app.navigate(to);
@@ -397,6 +404,7 @@ async function boot() {
 
   app.views.history = createHistory(app);
   app.views.compare = createCompare(app);
+  app.views.reflog = createReflog(app);
   app.views.insights = createInsights(app);
   route();
 
