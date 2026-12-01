@@ -27,8 +27,14 @@ export class GitError extends Error {
   }
 }
 
-/** Run git and resolve with stdout: a string, or with `raw` a Buffer that has `truncated` set. */
-export function git(cwd, args, { raw = false, input, maxBytes = 64 * MB, timeout = 60_000 } = {}) {
+/**
+ * Run git and resolve with stdout: a string, or with `raw` a Buffer that has `truncated` set.
+ * `env` adds environment variables (for example GIT_AUTHOR_* for commit-tree).
+ * `allowExit` lists non-zero exit codes that are results rather than failures: for those
+ * (and for 0) it resolves with `{ stdout, code }` instead of a plain string. `git merge-tree
+ * --write-tree` uses exit code 1 to report conflicts, with the details on stdout.
+ */
+export function git(cwd, args, { raw = false, input, maxBytes = 64 * MB, timeout = 60_000, env, allowExit } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn("git", [...GLOBAL_ARGS, ...args], {
       cwd,
@@ -39,6 +45,7 @@ export function git(cwd, args, { raw = false, input, maxBytes = 64 * MB, timeout
         GIT_OPTIONAL_LOCKS: "0",
         GIT_PAGER: "cat",
         LC_ALL: "C",
+        ...env,
       },
     });
     const out = [];
@@ -71,6 +78,9 @@ export function git(cwd, args, { raw = false, input, maxBytes = 64 * MB, timeout
       clearTimeout(timer);
       if (timedOut) return reject(new GitError(`git ${args[0]} timed out`, 504));
       const buf = Buffer.concat(out);
+      if (allowExit && (code === 0 || allowExit.includes(code))) {
+        return resolve({ stdout: buf.toString("utf8"), code });
+      }
       if (code !== 0 && !truncated) {
         const msg = Buffer.concat(err).toString().trim().split("\n").pop() || `git ${args[0]} failed`;
         return reject(new GitError(msg.replace(/^(fatal|error): /, ""), 400));
@@ -88,7 +98,7 @@ const tryGit = (cwd, args, opts) => git(cwd, args, opts).catch(() => null);
 // ---------------------------------------------------------------- validation
 
 /** User supplied revision: never let it be parsed as an option. */
-function checkRev(rev) {
+export function checkRev(rev) {
   if (typeof rev !== "string" || !rev || rev.length > 512 || rev.startsWith("-") || /[\s\x00-\x1f\x7f]/.test(rev)) {
     throw new GitError(`Invalid revision: ${String(rev).slice(0, 80)}`, 400);
   }

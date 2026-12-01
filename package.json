@@ -18,6 +18,10 @@
       "types": "./src/types/server.d.ts",
       "default": "./src/server.js"
     },
+    "./edit": {
+      "types": "./src/types/edit.d.ts",
+      "default": "./src/edit.js"
+    },
     "./graph": {
       "types": "./src/types/graph.d.ts",
       "default": "./src/public/js/graph.js"

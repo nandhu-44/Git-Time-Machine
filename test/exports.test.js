@@ -7,17 +7,19 @@ import * as api from "git-tm";
 import * as git from "git-tm/git";
 import * as server from "git-tm/server";
 import * as graph from "git-tm/graph";
+import * as edit from "git-tm/edit";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 test("the main entry exposes the public API", () => {
-  for (const name of ["openRepo", "git", "GitError", "webUrl", "createServer", "listen", "createLayout", "layout"]) {
+  for (const name of ["openRepo", "git", "GitError", "webUrl", "createServer", "listen", "createLayout", "layout", "planEdit", "applyEdit", "listBackups", "undoEdit"]) {
     assert.equal(typeof api[name], "function", name);
   }
   assert.equal(api.WORKTREE, "WORKTREE");
   assert.equal(api.openRepo, git.openRepo);
   assert.equal(api.createServer, server.createServer);
   assert.equal(api.layout, graph.layout);
+  assert.equal(api.planEdit, edit.planEdit);
 });
 
 test("every export has a type declaration file", () => {

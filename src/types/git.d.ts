@@ -16,11 +16,18 @@ export interface GitOptions {
   maxBytes?: number;
   /** Kill git after this many milliseconds. Default 60 000. */
   timeout?: number;
+  /** Extra environment variables for this git process. */
+  env?: Record<string, string>;
 }
 
 /** Run git in `cwd` with a clean, non-interactive environment and resolve with its stdout. */
 export function git(cwd: string, args: string[], options: GitOptions & { raw: true }): Promise<Buffer & { truncated: boolean }>;
+/** With `allowExit`, the listed non-zero exit codes (and 0) resolve with stdout and the code instead of throwing. */
+export function git(cwd: string, args: string[], options: GitOptions & { allowExit: number[] }): Promise<{ stdout: string; code: number }>;
 export function git(cwd: string, args: string[], options?: GitOptions): Promise<string>;
+
+/** Validate a user-supplied revision so it can never be read as a git option. Returns it unchanged or throws GitError. */
+export function checkRev(rev: string): string;
 
 /** Open the repository containing `dir` (any folder inside it works). Throws GitError if there is none. */
 export function openRepo(dir: string): Promise<Repo>;
