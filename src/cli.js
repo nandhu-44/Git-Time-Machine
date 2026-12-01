@@ -163,7 +163,7 @@ async function main() {
     }
   };
 
-  const server = createServer(repo, { avatars: !values["no-avatars"], host: values.host, edit: values.edit, onEdit, onLog });
+  let server = createServer(repo, { avatars: !values["no-avatars"], host: values.host, edit: values.edit, onEdit, onLog });
   let actual;
   try {
     actual = await listen(server, port, values.host);
@@ -173,6 +173,7 @@ async function main() {
 
   let rawModeEnabled = false;
   let stopping = false;
+  let reloading = false;
   let onKeypress;
   const restoreTerminal = () => {
     if (onKeypress) {
@@ -209,6 +210,27 @@ async function main() {
   const info = await repo.info().catch(() => ({}));
   const where = info.branch ?? (info.head ? info.head.slice(0, 7) : "no commits yet");
 
+  const reload = async () => {
+    if (reloading || stopping) return;
+    reloading = true;
+    const t0 = performance.now();
+    try {
+      const old = server;
+      await new Promise((resolve) => {
+        old.close(resolve);
+        old.closeAllConnections?.();
+      });
+      repo = await openRepo(target);
+      server = createServer(repo, { avatars: !values["no-avatars"], host: values.host, edit: values.edit, onEdit, onLog });
+      await listen(server, actual, values.host, 0);
+      log(c.green("reload "), `restarted server on ${c.cyan(url)}`, c.dim(` (${Math.round(performance.now() - t0)} ms)`));
+    } catch (err) {
+      log(c.red("reload "), `failed: ${err.message}`);
+    } finally {
+      reloading = false;
+    }
+  };
+
   console.log();
   console.log(`  ${c.accent(c.bold("git-tm"))} ${c.dim(`v${pkg.version}`)}`);
   console.log();
@@ -235,11 +257,14 @@ async function main() {
           if (normalizedKey === "o") {
             openBrowser(url);
             log(c.dim("open   "), c.cyan(url));
+          } else if (normalizedKey === "r") {
+            reload();
           } else if (normalizedKey === "h" && !shortcutsShown) {
             shortcutsShown = true;
             console.log();
             console.log(c.dim("  Keyboard shortcuts:"));
             console.log(c.dim("    o       Open browser"));
+            console.log(c.dim("    r       Reload server"));
             console.log(c.dim("    h       Show shortcuts"));
             console.log(c.dim("    q       Quit server"));
             console.log(c.dim("    Ctrl+C  Quit server"));
@@ -258,7 +283,7 @@ async function main() {
   console.log(
     c.dim(
       interactiveInput
-        ? "  Press o to open, h for help, q to quit (Ctrl+C to quit)"
+        ? "  Press o to open, r to reload, h for help, q to quit (Ctrl+C to quit)"
         : "  Press Ctrl+C to stop",
     ),
   );
