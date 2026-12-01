@@ -2,6 +2,19 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## v1.2.0: Reflog, syntax highlighting and terminal shortcuts
+
+_Released 2026-12-01_
+
+#### New
+- **Reflog view** (`g r`): recent `HEAD` movements such as commits, checkouts, resets, rebases, merges and pulls. Commits that are no longer on any branch or tag are marked *lost*, with copyable commands to recover them, and *To HEAD* opens time travel from any entry. Still read-only: git-tm only shows the commands.
+- **Syntax highlighting** in diffs and the file viewer for JavaScript and TypeScript, Python, Go, Rust, C and C++, Java, Ruby, shell, HTML, CSS, JSON, YAML, SQL, Markdown and Dockerfiles. Built in, with no dependencies, and it works together with the word-level change highlights.
+- **Terminal shortcuts** while git-tm runs: `o` opens the browser, `h` lists the keys, `q` or `Ctrl+C` stops it. Only active in an interactive terminal. Thanks @dharamdan01!
+- **JavaScript API:** `repo.reflog({ ref, skip, limit })`, with TypeScript types.
+
+#### Fixes
+- The terminal shortcut help is dimmed, prints only once, and the duplicate "Press Ctrl+C to stop" hint is gone.
+
 ## v1.1.2
 
 _Released 2026-11-26_

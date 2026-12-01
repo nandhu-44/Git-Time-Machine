@@ -53,6 +53,8 @@ git tm
 
 `git -C ../other-repo tm` works too. Use `git tm -h` for help: Git handles `git tm --help` itself and looks for a manual page instead.
 
+While it runs, press `o` in the terminal to open the browser, `h` to list these keys and `q` (or `Ctrl+C`) to stop.
+
 | Option | Description |
 | --- | --- |
 | `-p, --port <number>` | Port to listen on (default `7890`; the next free port is used if it is busy) |
@@ -73,6 +75,7 @@ git tm
 **Commits**
 - Full message, author and committer, parents, and every branch and tag that contains the commit
 - Unified or split diffs with word-level highlights, a hide-whitespace toggle and full-file context
+- Syntax highlighting in diffs and the file viewer for common languages (JavaScript and TypeScript, Python, Go, Rust, C and C++, Java, Ruby, shell, HTML, CSS, JSON, YAML, SQL, Markdown, Dockerfiles), with no dependencies
 - Merge commits can be diffed against any parent
 - Open the commit on GitHub, GitLab or Bitbucket when the repository has a remote
 
@@ -87,6 +90,11 @@ git tm
 - Step through the journey one snapshot at a time with a slider or the arrow keys; the diff updates at each step
 - Pick commits with a searchable picker, with *Time travel* mode in History (click From, then To), from a commit's detail pane, or by shift-clicking a second commit
 - *Direct* (`a..b`) or *since branch point* (`a...b`, like a pull request)
+
+**Reflog**
+- Recent `HEAD` movements: commits, checkouts, resets, rebases, merges and pulls
+- Commits that are no longer on any branch or tag are marked *lost*, with copyable commands to recover them
+- Read-only like everything else: git-tm shows the commands, you decide whether to run them
 
 **Search**
 
@@ -105,7 +113,7 @@ git tm
 - Light and dark themes (follows your system by default)
 - Notices when the repository changes on disk and offers to refresh; if the git-tm process stops, the page says so and reconnects when it is back
 - Fetch all remotes with one click
-- Keyboard shortcuts: `j`/`k` to move, `Enter` to open, `t` for time travel mode, `←`/`→` to step through a journey, `/` to search, `Esc` to close, `g h`/`g c`/`g i` to switch views, `?` for help
+- Keyboard shortcuts: `j`/`k` to move, `Enter` to open, `t` for time travel mode, `←`/`→` to step through a journey, `/` to search, `Esc` to close, `g h`/`g c`/`g r`/`g i` to switch views, `?` for help
 - Works on phones and tablets
 
 ## Use it from code

@@ -36,6 +36,7 @@
           <li><a href="#commits">Commits and diffs</a></li>
           <li><a href="#browse">Browse and blame</a></li>
           <li><a href="#time-travel">Time travel</a></li>
+          <li><a href="#reflog">Reflog</a></li>
           <li><a href="#search">Search</a></li>
           <li><a href="#insights">Insights</a></li>
           <li><a href="#shortcuts">Keyboard shortcuts</a></li>
@@ -61,6 +62,7 @@
         <p>Run it inside any repository, or any folder within one:</p>
         <pre><code class="language-bash">git tm</code></pre>
         <p>Then open <code>http://localhost:7890</code>, or add <code>--open</code> to open your browser automatically. The server keeps running until you press <kbd>Ctrl</kbd>+<kbd>C</kbd>.</p>
+        <p>While it runs, the terminal has shortcuts of its own: <kbd>o</kbd> opens the browser, <kbd>h</kbd> lists the keys, and <kbd>q</kbd> or <kbd>Ctrl</kbd>+<kbd>C</kbd> stops the server. They are only active in an interactive terminal, so scripts and CI are unaffected.</p>
 
         <h3 id="git-subcommand">As a Git subcommand</h3>
         <p>Git runs any program named <code>git-&lt;name&gt;</code> on your <code>PATH</code> as <code>git &lt;name&gt;</code>. npm installs the program as <code>git-tm</code>, so <code>git tm</code> and <code>git-tm</code> are the same thing. These all work:</p>
@@ -100,6 +102,7 @@ git-tm --open</code></pre>
         <p>Click a commit to open its details next to the list: the full message, author and committer, parents, and every branch and tag that contains it. If the repository has a GitHub, GitLab or Bitbucket remote, a button opens the commit there.</p>
         <ul>
           <li><strong>Unified or split</strong> diffs, with changed words highlighted inside each line.</li>
+          <li><strong>Syntax highlighting</strong> in diffs and the file viewer for common languages, including JavaScript and TypeScript, Python, Go, Rust, C and C++, Java, Ruby, shell, HTML, CSS, JSON, YAML, SQL, Markdown and Dockerfiles.</li>
           <li><strong>Hide whitespace</strong> ignores indentation-only changes.</li>
           <li><strong>Show full file</strong> expands a diff to the whole file.</li>
           <li><strong>Merge commits</strong> can be compared against any of their parents.</li>
@@ -150,6 +153,14 @@ git-tm --open</code></pre>
         <h3 id="modes">Direct or since branch point</h3>
         <p><strong>Direct</strong> (<code>a..b</code> in the URL) shows everything that differs between the two snapshots. <strong>Since branch point</strong> (<code>a...b</code>) shows only what To added after the two diverged, the way a pull request does.</p>
 
+        <h2 id="reflog">Reflog</h2>
+        <p>The <strong>Reflog</strong> view (<kbd>g</kbd> then <kbd>r</kbd>) lists recent movements of <code>HEAD</code>: commits, checkouts, resets, rebases, merges and pulls, newest first. It is the place to look after a bad <code>git reset --hard</code>, a rebase gone wrong or a deleted branch.</p>
+        <ul>
+          <li><strong>Lost commits</strong>, which are no longer on any branch, remote branch or tag, are marked <em>lost</em>.</li>
+          <li><strong>Recover</strong> shows commands to get a lost commit back, such as <code>git branch rescue-&lt;sha&gt; &lt;sha&gt;</code>, ready to copy. git-tm never runs them for you.</li>
+          <li><strong>To HEAD</strong> opens time travel from that entry to where you are now, so you can see exactly what changed since.</li>
+        </ul>
+
         <h2 id="search">Search</h2>
         <p>Press <kbd>/</kbd> to focus the search box. Plain words search commit messages; prefixes narrow the search:</p>
         <div class="table-wrap">
@@ -184,7 +195,7 @@ git-tm --open</code></pre>
               <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Step through a journey in Compare</td></tr>
               <tr><td><kbd>/</kbd></td><td>Search</td></tr>
               <tr><td><kbd>Esc</kbd></td><td>Leave time travel mode, close the commit, or clear the search</td></tr>
-              <tr><td><kbd>g</kbd> then <kbd>h</kbd> / <kbd>c</kbd> / <kbd>i</kbd></td><td>Go to History / Compare / Insights</td></tr>
+              <tr><td><kbd>g</kbd> then <kbd>h</kbd> / <kbd>c</kbd> / <kbd>r</kbd> / <kbd>i</kbd></td><td>Go to History / Compare / Reflog / Insights</td></tr>
               <tr><td><kbd>?</kbd></td><td>Show all shortcuts</td></tr>
             </tbody>
           </table>
@@ -248,6 +259,7 @@ for (const step of trip.path) console.log(step.hash.slice(0, 7), step.subject);<
               <tr><td><code>tree(rev, dir)</code></td><td>Folder listing at a commit.</td></tr>
               <tr><td><code>blob(rev, file)</code></td><td>File contents at a commit.</td></tr>
               <tr><td><code>blame(rev, file)</code></td><td>The commit behind every line.</td></tr>
+              <tr><td><code>reflog(options)</code></td><td>Recent <code>HEAD</code> movements (or another ref's), with lost commits marked. Options: <code>ref</code>, <code>skip</code>, <code>limit</code>.</td></tr>
               <tr><td><code>insights(rev)</code></td><td>Commits per day, the weekly punch card and top contributors.</td></tr>
               <tr><td><code>run(args)</code></td><td>Run any other git command in the repository.</td></tr>
             </tbody>
