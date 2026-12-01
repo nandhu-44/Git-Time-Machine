@@ -60,7 +60,8 @@ These keep git-tm small, fast and safe. Changes that break them are unlikely to 
 
 - **No runtime dependencies.** Use Node's standard library and the browser's built-in APIs. No frameworks, bundlers or build steps.
 - **Ask git, don't reimplement it.** Use machine-readable output (`-z`, `--porcelain`, `--format` with NUL separators) so odd file names and messages parse correctly.
-- **Read-only.** git-tm never checks out, commits, resets or rewrites anything. `Fetch` is the only command that touches the network.
+- **Read-only by default.** Without `--edit`, git-tm never checks out, commits, resets or rewrites anything. `Fetch` is the only command that touches the network.
+- **Edit mode is careful.** Changes to history only happen in `src/edit.js`, only with `--edit`, and always as preview, then compare-and-swap, with a backup that can be undone. If an edit could lose someone's work, it refuses.
 - **Safe by default.** User input never reaches git as an option: revisions go through `checkRev`, paths through `checkPath`, and paths come after `--`. Keep the loopback-only binding, Host header check, CSP and the `x-git-tm` header on POST requests.
 - **Fast on large repositories.** Page and virtualise lists, cache results for immutable objects, and avoid work that grows with the whole history on every request.
 - **Works everywhere.** Linux, macOS and Windows; Node 18 to the latest; light and dark themes; phone-sized screens; keyboard only.

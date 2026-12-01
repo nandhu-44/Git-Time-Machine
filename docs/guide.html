@@ -39,6 +39,7 @@
           <li><a href="#reflog">Reflog</a></li>
           <li><a href="#search">Search</a></li>
           <li><a href="#insights">Insights</a></li>
+          <li><a href="#edit-mode">Edit mode</a></li>
           <li><a href="#shortcuts">Keyboard shortcuts</a></li>
           <li><a href="#privacy">Privacy and safety</a></li>
           <li><a href="#troubleshooting">Troubleshooting</a></li>
@@ -82,6 +83,7 @@ git-tm --open</code></pre>
               <tr><td><code>--host &lt;address&gt;</code></td><td>Interface to bind. Default <code>127.0.0.1</code>, so only your machine can connect.</td></tr>
               <tr><td><code>-o, --open</code></td><td>Open the browser once the server is running.</td></tr>
               <tr><td><code>--no-avatars</code></td><td>Do not load author pictures from GitHub or Gravatar; initials are shown instead.</td></tr>
+              <tr><td><code>--edit</code></td><td>Allow changing history: reword, change author, squash, drop and revert. Off by default; see <a href="#edit-mode">Edit mode</a>.</td></tr>
               <tr><td><code>-v, --version</code></td><td>Print the version.</td></tr>
               <tr><td><code>-h, --help</code></td><td>Print help.</td></tr>
             </tbody>
@@ -183,6 +185,30 @@ git-tm --open</code></pre>
           <img src="img/insights.jpg" width="1920" height="1140" loading="lazy" alt="Insights with commit totals, an activity heatmap, contributors and weekly rhythm" />
         </figure>
 
+        <h2 id="edit-mode">Edit mode</h2>
+        <p>Start git-tm with <code>--edit</code> and the time machine can change the past. Without it, git-tm is read-only.</p>
+        <pre><code class="language-bash">git tm --edit</code></pre>
+        <p>An <strong>Edit mode</strong> badge appears in the header, and every commit gets an <strong>Edit…</strong> button:</p>
+        <ul>
+          <li><strong>Reword</strong> the commit message.</li>
+          <li><strong>Change author</strong>: the name, email and optionally the date.</li>
+          <li><strong>Squash into parent</strong>: fold a commit into the one before it.</li>
+          <li><strong>Drop</strong>: remove a commit and its changes; later commits are re-applied without it.</li>
+          <li><strong>Revert</strong>: add a new commit that undoes one. Nothing is rewritten, so it is safe on pushed commits.</li>
+        </ul>
+        <h3 id="edit-preview">Preview, then apply</h3>
+        <p>Nothing changes until you press <strong>Apply</strong>. The preview shows the new timeline: which commits get new IDs, the file changes at the tip of the branch, and any branches or tags that will keep pointing at the old commits. If a drop or revert would conflict, you get the list of files and nothing changes.</p>
+        <h3 id="edit-undo">Undo anything</h3>
+        <p>Before each edit, git-tm saves the branch's previous state under <code>refs/git-tm/backups/</code>. Press <strong>Undo</strong> in the toast after an edit, or use <strong>Edits by git-tm</strong> at the top of the Reflog view. If the branch has moved on since, <strong>Restore as branch</strong> brings the old timeline back as a new branch instead.</p>
+        <h3 id="edit-safety">Safety rules</h3>
+        <ul>
+          <li><strong>Local only.</strong> <code>--edit</code> refuses to start on anything but <code>127.0.0.1</code>, <code>localhost</code> or <code>::1</code>.</li>
+          <li><strong>Your work stays put.</strong> Reword, author and squash never touch your working tree or staged changes. Drop and revert on the checked-out branch refuse if anything is staged, and keep your unstaged changes.</li>
+          <li><strong>Pushed commits</strong> can only be rewritten after a confirmation, because it means a force-push and a different history for anyone who already pulled them. git-tm never pushes.</li>
+          <li><strong>Refused when unsafe:</strong> during a rebase, merge, cherry-pick or bisect; for branches checked out in another worktree; and if the branch moved since the preview.</li>
+          <li>Merge commits can be reworded but not squashed, dropped or reverted yet. Drop and revert need Git 2.40 or newer. Signed commits lose their signature when rewritten.</li>
+        </ul>
+
         <h2 id="shortcuts">Keyboard shortcuts</h2>
         <div class="table-wrap">
           <table>
@@ -204,7 +230,7 @@ git-tm --open</code></pre>
         <h2 id="privacy">Privacy and safety</h2>
         <ul>
           <li><strong>Local only.</strong> The server listens on <code>127.0.0.1</code> and rejects requests addressed to any other host name, so other websites cannot read your repository through your browser.</li>
-          <li><strong>Read-only.</strong> git-tm never checks out, commits, resets or rewrites anything. The only command that uses the network is Fetch, and only when you press it.</li>
+          <li><strong>Read-only by default.</strong> git-tm never checks out, commits, resets or rewrites anything unless you start it with <code>--edit</code>, and then only after a preview, with a backup you can undo. The only command that uses the network is Fetch, and only when you press it.</li>
           <li><strong>Safe input.</strong> Everything you type is validated before it reaches git and can never be read as a git option.</li>
           <li><strong>Avatars</strong> are loaded from GitHub for <code>users.noreply.github.com</code> addresses and from Gravatar otherwise. Use <code>--no-avatars</code> to keep everything offline.</li>
         </ul>
@@ -293,6 +319,7 @@ for (const c of commits) console.log(c.g.col, c.g.down, c.g.pass);</code></pre>
               <tr><td><code>git-tm</code></td><td><code>openRepo</code>, <code>git</code>, <code>GitError</code>, <code>WORKTREE</code>, <code>webUrl</code>, <code>createServer</code>, <code>listen</code>, <code>createLayout</code>, <code>layout</code></td></tr>
               <tr><td><code>git-tm/git</code></td><td><code>openRepo</code>, <code>git</code>, <code>GitError</code>, <code>WORKTREE</code>, <code>webUrl</code></td></tr>
               <tr><td><code>git-tm/server</code></td><td><code>createServer</code>, <code>listen</code></td></tr>
+              <tr><td><code>git-tm/edit</code></td><td><code>planEdit</code>, <code>applyEdit</code>, <code>listBackups</code>, <code>undoEdit</code></td></tr>
               <tr><td><code>git-tm/graph</code></td><td><code>createLayout</code>, <code>layout</code>, <code>rowSvg</code></td></tr>
             </tbody>
           </table>
