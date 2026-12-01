@@ -113,6 +113,17 @@ async function main() {
     fail(err.message);
   }
 
+  let shortcutsShown = false;
+  const clock = () => {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  };
+  const log = (tag, text, extra = "") => {
+    shortcutsShown = false;
+    console.log(`  ${c.dim(clock())}  ${tag}  ${text}${extra}`);
+  };
+
   // In edit mode, log every change to the terminal as an audit trail.
   const onEdit = (e) => {
     const what =
@@ -120,9 +131,39 @@ async function main() {
       : e.op === "restore" ? `restored the old timeline as ${e.branch}.`
       : e.summary || `${e.op} on ${e.branch}.`;
     const backup = e.id ? c.dim(` (backup ${e.id})`) : "";
-    console.log(`  ${c.yellow("edit")}  ${what}${backup}`);
+    log(c.yellow("edit   "), what, backup);
   };
-  const server = createServer(repo, { avatars: !values["no-avatars"], host: values.host, edit: values.edit, onEdit });
+
+  const shortRev = (r) => (r && /^[0-9a-f]{40,64}$/i.test(r) ? r.slice(0, 7) : r || "");
+  const onLog = ({ path: p, query: q, status, ms, error }) => {
+    const timing = c.dim(` (${ms} ms)`);
+    if (status >= 400) {
+      log(c.red(`${status}    `), `${p}${error ? ` — ${error}` : ""}`, timing);
+      return;
+    }
+    if (p === "/api/history") {
+      if (Number(q.get("skip")) > 0) return;
+      const parts = [q.get("rev"), q.get("message"), q.get("author") && `author:${q.get("author")}`, q.get("path") && `path:${q.get("path")}`, q.get("code") && `code:${q.get("code")}`].filter(Boolean);
+      log(c.dim("history"), parts.length ? parts.join(" ") : "all branches", timing);
+    } else if (p === "/api/commit") {
+      log(c.dim("commit "), shortRev(q.get("rev")), timing);
+    } else if (p === "/api/range") {
+      log(c.dim("compare"), `${shortRev(q.get("from"))}..${shortRev(q.get("to"))}`, timing);
+    } else if (p === "/api/reflog") {
+      if (Number(q.get("skip")) > 0) return;
+      log(c.dim("reflog "), q.get("rev") || "HEAD", timing);
+    } else if (p === "/api/insights") {
+      log(c.dim("insight"), q.get("rev") || "all branches", timing);
+    } else if (p === "/api/blame") {
+      log(c.dim("blame  "), `${q.get("path")} @ ${shortRev(q.get("rev"))}`, timing);
+    } else if (p === "/api/fetch") {
+      log(c.green("fetch  "), "fetched all remotes", timing);
+    } else if (p === "/api/edit/preview") {
+      log(c.dim("preview"), "edit plan ready", timing);
+    }
+  };
+
+  const server = createServer(repo, { avatars: !values["no-avatars"], host: values.host, edit: values.edit, onEdit, onLog });
   let actual;
   try {
     actual = await listen(server, port, values.host);
@@ -180,7 +221,6 @@ async function main() {
   if (values.open) openBrowser(url);
 
   let interactiveInput = false;
-  let shortcutsShown = false;
   if (process.stdin.isTTY && typeof process.stdin.setRawMode === "function") {
     try {
       process.stdin.setRawMode(true);
@@ -194,8 +234,10 @@ async function main() {
           }
           if (normalizedKey === "o") {
             openBrowser(url);
+            log(c.dim("open   "), c.cyan(url));
           } else if (normalizedKey === "h" && !shortcutsShown) {
             shortcutsShown = true;
+            console.log();
             console.log(c.dim("  Keyboard shortcuts:"));
             console.log(c.dim("    o       Open browser"));
             console.log(c.dim("    h       Show shortcuts"));
@@ -223,7 +265,10 @@ async function main() {
   console.log();
 
   // Keep serving if something unexpected goes wrong; say what happened instead of dying silently.
-  const report = (err) => console.error(`${c.red("error")} ${err?.stack || err}`);
+  const report = (err) => {
+    shortcutsShown = false;
+    console.error(`${c.red("error")} ${err?.stack || err}`);
+  };
   process.on("uncaughtException", report);
   process.on("unhandledRejection", report);
 }

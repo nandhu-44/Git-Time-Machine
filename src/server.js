@@ -62,7 +62,7 @@ function attachAvatars(enabled, ...lists) {
   return map;
 }
 
-export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = false, onEdit } = {}) {
+export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = false, onEdit, onLog } = {}) {
   const staticCache = new Map();
   const checkHost = LOOPBACK.has(host);
   // Changing history from another device is a different risk from reading it: edit mode is local only.
@@ -204,6 +204,8 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = 
   }
 
   return http.createServer(async (req, res) => {
+    let apiUrl = null;
+    const started = onLog ? performance.now() : 0;
     try {
       if (checkHost) {
         const h = (req.headers.host || "").toLowerCase().replace(/:\d+$/, "");
@@ -214,15 +216,22 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = 
         if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "Method not allowed");
         return await serveStatic(res, url.pathname);
       }
+      apiUrl = url;
       const route = routes[`${req.method} ${url.pathname}`];
       if (!route) return json(res, 404, { error: "Unknown endpoint" });
       // Simple CSRF guard: browsers will not send this custom header cross-origin without a preflight.
       if (req.method !== "GET" && req.headers["x-git-tm"] !== "1") return json(res, 403, { error: "Forbidden" });
       const data = await route(url.searchParams, req);
       json(res, 200, data);
+      if (onLog && url.pathname !== "/api/state") {
+        onLog({ method: req.method, path: url.pathname, query: url.searchParams, status: 200, ms: Math.round(performance.now() - started) });
+      }
     } catch (err) {
       const status = err instanceof GitError ? err.status : 500;
       if (status >= 500) console.error(`${req.method} ${req.url}: ${err instanceof GitError ? err.message : err.stack}`);
+      if (onLog && apiUrl && apiUrl.pathname !== "/api/state") {
+        onLog({ method: req.method, path: apiUrl.pathname, query: apiUrl.searchParams, status, ms: Math.round(performance.now() - started), error: err.message });
+      }
       if (res.headersSent) res.destroy();
       else json(res, status, { error: err.message || "Internal error", ...(err.conflicts ? { conflicts: err.conflicts } : {}) });
     }
