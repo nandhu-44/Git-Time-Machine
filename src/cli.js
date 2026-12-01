@@ -17,6 +17,7 @@ const c = {
   red: paint("31"),
   green: paint("32"),
   cyan: paint("36"),
+  yellow: paint("33"),
   accent: (s) => (useColor ? `\x1b[38;2;240;81;51m${s}\x1b[0m` : String(s)),
 };
 
@@ -32,6 +33,7 @@ ${c.bold("Options")}
       --host <address>  Interface to bind ${c.dim("(default 127.0.0.1)")}
   -o, --open            Open the browser once the server is running
       --no-avatars      Do not load author avatars from GitHub / Gravatar
+      --edit            Allow changing history: reword, squash, drop, revert ${c.dim("(off by default)")}
   -v, --version         Print the version
   -h, --help            Print this help
 
@@ -59,6 +61,7 @@ function parse() {
         open: { type: "boolean", short: "o", default: false },
         "no-open": { type: "boolean", default: false }, // accepted for compatibility; opening is now opt-in
         "no-avatars": { type: "boolean", default: false },
+        edit: { type: "boolean", default: false },
         version: { type: "boolean", short: "v", default: false },
         help: { type: "boolean", short: "h", default: false },
       },
@@ -98,6 +101,10 @@ async function main() {
   const port = Number(values.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) fail(`Invalid port: ${values.port}`);
 
+  if (values.edit && !["127.0.0.1", "localhost", "::1", "[::1]"].includes(values.host)) {
+    fail("--edit only works on 127.0.0.1, localhost or ::1, so nothing else on your network can change your history");
+  }
+
   const target = path.resolve(positionals[0] ?? ".");
   let repo;
   try {
@@ -106,7 +113,13 @@ async function main() {
     fail(err.message);
   }
 
-  const server = createServer(repo, { avatars: !values["no-avatars"], host: values.host });
+  // In edit mode, log every change to the terminal as an audit trail.
+  const onEdit = (e) => {
+    const what = e.op === "undo" ? "undid an edit" : e.op === "restore" ? `restored the old timeline as ${e.branch}` : e.summary || e.op;
+    const backup = e.id ? c.dim(` (backup ${e.id})`) : "";
+    console.log(`  ${c.yellow("edit")}  ${what}${e.op === "restore" ? "" : c.dim(` on ${e.branch}`)}${backup}`);
+  };
+  const server = createServer(repo, { avatars: !values["no-avatars"], host: values.host, edit: values.edit, onEdit });
   let actual;
   try {
     actual = await listen(server, port, values.host);
@@ -158,6 +171,7 @@ async function main() {
   console.log(`  ${c.dim("repo")}  ${tildify(repo.root)} ${c.dim(`(${where})`)}`);
   console.log(`  ${c.dim("url ")}  ${c.cyan(url)}`);
   if (actual !== port && port !== 0) console.log(`  ${c.dim(`port ${port} was busy, using ${actual}`)}`);
+  if (values.edit) console.log(`  ${c.yellow("edit")}  on: history can be changed. Every edit is backed up and can be undone. Mind the timeline.`);
   console.log();
 
   if (values.open) openBrowser(url);

@@ -3,11 +3,12 @@
 // header so other websites cannot read the repository via DNS rebinding.
 
 import http from "node:http";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { GitError } from "./git.js";
+import { planEdit, applyEdit, listBackups, undoEdit } from "./edit.js";
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "public");
 
@@ -32,6 +33,8 @@ const CSP = [
 ].join("; ");
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+const MAX_BODY = 64 * 1024;
+const PLAN_TTL = 10 * 60 * 1000;
 
 function md5(s) {
   return createHash("md5").update(s).digest("hex");
@@ -59,14 +62,22 @@ function attachAvatars(enabled, ...lists) {
   return map;
 }
 
-export function createServer(repo, { avatars = true, host = "127.0.0.1" } = {}) {
+export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = false, onEdit } = {}) {
   const staticCache = new Map();
   const checkHost = LOOPBACK.has(host);
+  // Changing history from another device is a different risk from reading it: edit mode is local only.
+  if (edit && !checkHost) throw new Error("Edit mode only works on a loopback host (127.0.0.1, localhost or ::1)");
+
+  // Previewed plans, by one-time token, so apply can only move a branch to a tip git-tm computed.
+  const plans = new Map();
+  const requireEdit = () => {
+    if (!edit) throw new GitError("Edit mode is off. Start git-tm with --edit to change history.", 403);
+  };
 
   const bool = (v) => v === "1" || v === "true";
 
   const routes = {
-    "GET /api/repo": async () => ({ ...(await repo.info()), avatars }),
+    "GET /api/repo": async () => ({ ...(await repo.info()), avatars, edit }),
     "GET /api/state": async () => ({ fingerprint: await repo.fingerprint() }),
     "GET /api/history": async (q) => {
       const res = await repo.log({
@@ -119,6 +130,44 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1" } = {}) 
       await repo.fetch();
       return { ok: true };
     },
+    "GET /api/edit/backups": async () => {
+      requireEdit();
+      return { backups: await listBackups(repo) };
+    },
+    "POST /api/edit/preview": async (q, req) => {
+      requireEdit();
+      const body = await readJson(req);
+      const plan = await planEdit(repo, {
+        type: body.op,
+        commit: body.commit,
+        branch: body.branch || undefined,
+        message: body.message,
+        author: body.author,
+      });
+      const now = Date.now();
+      for (const [k, v] of plans) if (v.expires < now) plans.delete(k);
+      if (plans.size > 50) plans.delete(plans.keys().next().value);
+      const token = randomBytes(16).toString("hex");
+      plans.set(token, { plan, expires: now + PLAN_TTL });
+      return { token, plan };
+    },
+    "POST /api/edit/apply": async (q, req) => {
+      requireEdit();
+      const body = await readJson(req);
+      const entry = typeof body.token === "string" ? plans.get(body.token) : null;
+      if (!entry || entry.expires < Date.now()) throw new GitError("This preview has expired. Preview the edit again.", 400);
+      const result = await applyEdit(repo, entry.plan, { allowPushed: body.allowPushed === true });
+      plans.delete(body.token);
+      onEdit?.({ ...result, op: entry.plan.type, summary: entry.plan.summary, count: entry.plan.rewritten.length || entry.plan.added.length });
+      return result;
+    },
+    "POST /api/edit/undo": async (q, req) => {
+      requireEdit();
+      const body = await readJson(req);
+      const result = await undoEdit(repo, body.id, { newBranch: body.newBranch });
+      onEdit?.({ ...result, op: body.newBranch ? "restore" : "undo" });
+      return result;
+    },
   };
 
   async function serveStatic(res, pathname) {
@@ -161,15 +210,36 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1" } = {}) 
       if (!route) return json(res, 404, { error: "Unknown endpoint" });
       // Simple CSRF guard: browsers will not send this custom header cross-origin without a preflight.
       if (req.method !== "GET" && req.headers["x-git-tm"] !== "1") return json(res, 403, { error: "Forbidden" });
-      const data = await route(url.searchParams);
+      const data = await route(url.searchParams, req);
       json(res, 200, data);
     } catch (err) {
       const status = err instanceof GitError ? err.status : 500;
       if (status >= 500) console.error(`${req.method} ${req.url}: ${err instanceof GitError ? err.message : err.stack}`);
       if (res.headersSent) res.destroy();
-      else json(res, status, { error: err.message || "Internal error" });
+      else json(res, status, { error: err.message || "Internal error", ...(err.conflicts ? { conflicts: err.conflicts } : {}) });
     }
   });
+}
+
+/** Read a small JSON object body. Requiring application/json also forces a CORS preflight for cross-site requests. */
+async function readJson(req) {
+  if (!/^application\/json(;|$)/i.test(req.headers["content-type"] || "")) throw new GitError("Expected a JSON body", 415);
+  const chunks = [];
+  let size = 0;
+  // Keep reading past the limit (discarding) so the client gets a clean 413 instead of a reset connection.
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size <= MAX_BODY) chunks.push(chunk);
+  }
+  if (size > MAX_BODY) throw new GitError("Request body too large", 413);
+  let data;
+  try {
+    data = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  } catch {
+    throw new GitError("Invalid JSON body", 400);
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new GitError("Expected a JSON object", 400);
+  return data;
 }
 
 function required(q, name) {

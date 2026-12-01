@@ -4,7 +4,7 @@ export const WORKTREE = "WORKTREE";
 
 const avatarMap = Object.create(null);
 
-export async function api(path, params = {}, { method = "GET" } = {}) {
+export async function api(path, params = {}, { method = "GET", body } = {}) {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== "" && v !== false) qs.set(k, v === true ? "1" : String(v));
@@ -13,7 +13,9 @@ export async function api(path, params = {}, { method = "GET" } = {}) {
   const url = `/api/${path}${query ? `?${query}` : ""}`;
   let res;
   try {
-    res = await fetch(url, { method, headers: method === "GET" ? {} : { "x-git-tm": "1" } });
+    const headers = method === "GET" ? {} : { "x-git-tm": "1" };
+    if (body !== undefined) headers["content-type"] = "application/json";
+    res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     // No HTTP response. Either git-tm stopped, or the browser cancelled the
     // request (ad blockers do this to URLs that look like tracking). Ask the
@@ -31,7 +33,7 @@ export async function api(path, params = {}, { method = "GET" } = {}) {
   } catch {
     throw new Error(`Request failed (${res.status})`);
   }
-  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status, conflicts: data.conflicts });
   if (data && data.avatars) Object.assign(avatarMap, data.avatars);
   return data;
 }

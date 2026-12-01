@@ -88,6 +88,19 @@ test("malformed URLs are a bad request, not a server error", async () => {
   assert.equal(res.status, 400);
 });
 
+test("edit routes are off unless the server is started in edit mode", async () => {
+  const repo = JSON.parse((await request("/api/repo")).body);
+  assert.equal(repo.edit, false);
+  assert.equal((await request("/api/edit/backups")).status, 403);
+  const res = await request("/api/edit/preview", { method: "POST", headers: { "x-git-tm": "1", "content-type": "application/json" } });
+  assert.equal(res.status, 403);
+  assert.match(JSON.parse(res.body).error, /--edit/);
+});
+
+test("edit mode refuses non-loopback hosts", () => {
+  assert.throws(() => createServer({}, { host: "0.0.0.0", edit: true }), /loopback/);
+});
+
 test("POST endpoints require the custom header", async () => {
   const res = await request("/api/fetch", { method: "POST" });
   assert.equal(res.status, 403);
