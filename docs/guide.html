@@ -63,7 +63,7 @@
         <p>Run it inside any repository, or any folder within one:</p>
         <pre><code class="language-bash">git tm</code></pre>
         <p>Then open <code>http://localhost:7890</code>, or add <code>--open</code> to open your browser automatically. The server keeps running until you press <kbd>Ctrl</kbd>+<kbd>C</kbd>.</p>
-        <p>While it runs, the terminal has shortcuts of its own: <kbd>o</kbd> opens the browser, <kbd>h</kbd> lists the keys, and <kbd>q</kbd> or <kbd>Ctrl</kbd>+<kbd>C</kbd> stops the server. They are only active in an interactive terminal, so scripts and CI are unaffected.</p>
+        <p>While it runs, the terminal has shortcuts of its own: <kbd>o</kbd> opens the browser, <kbd>r</kbd> restarts the server, <kbd>h</kbd> lists the keys, and <kbd>q</kbd> or <kbd>Ctrl</kbd>+<kbd>C</kbd> stops the server. They are only active in an interactive terminal, so scripts and CI are unaffected.</p>
 
         <h3 id="git-subcommand">As a Git subcommand</h3>
         <p>Git runs any program named <code>git-&lt;name&gt;</code> on your <code>PATH</code> as <code>git &lt;name&gt;</code>. npm installs the program as <code>git-tm</code>, so <code>git tm</code> and <code>git-tm</code> are the same thing. These all work:</p>
@@ -83,7 +83,7 @@ git-tm --open</code></pre>
               <tr><td><code>--host &lt;address&gt;</code></td><td>Interface to bind. Default <code>127.0.0.1</code>, so only your machine can connect.</td></tr>
               <tr><td><code>-o, --open</code></td><td>Open the browser once the server is running.</td></tr>
               <tr><td><code>--no-avatars</code></td><td>Do not load author pictures from GitHub or Gravatar; initials are shown instead.</td></tr>
-              <tr><td><code>--edit</code></td><td>Allow changing history: reword, change author, squash, drop and revert. Off by default; see <a href="#edit-mode">Edit mode</a>.</td></tr>
+              <tr><td><code>--edit</code></td><td>Allow changing history: reword, change author or date, squash, drop and revert. Off by default; see <a href="#edit-mode">Edit mode</a>.</td></tr>
               <tr><td><code>-v, --version</code></td><td>Print the version.</td></tr>
               <tr><td><code>-h, --help</code></td><td>Print help.</td></tr>
             </tbody>
@@ -188,10 +188,11 @@ git-tm --open</code></pre>
         <h2 id="edit-mode">Edit mode</h2>
         <p>Start git-tm with <code>--edit</code> and the time machine can change the past. Without it, git-tm is read-only.</p>
         <pre><code class="language-bash">git tm --edit</code></pre>
-        <p>An <strong>Edit mode</strong> badge appears in the header, and every commit gets an <strong>Edit…</strong> button:</p>
+        <p>An <strong>Edit mode</strong> badge appears in the header, and every commit gets an <strong>Edit</strong> button (also under <em>Edit commit</em> when you right-click a commit in History):</p>
         <ul>
           <li><strong>Reword</strong> the commit message.</li>
           <li><strong>Change author</strong>: the name, email and optionally the date.</li>
+          <li><strong>Change date</strong>: only when the commit was authored.</li>
           <li><strong>Squash into parent</strong>: fold a commit into the one before it.</li>
           <li><strong>Drop</strong>: remove a commit and its changes; later commits are re-applied without it.</li>
           <li><strong>Revert</strong>: add a new commit that undoes one. Nothing is rewritten, so it is safe on pushed commits.</li>
@@ -206,6 +207,7 @@ git-tm --open</code></pre>
           <li><strong>Your work stays put.</strong> Reword, author and squash never touch your working tree or staged changes. Drop and revert on the checked-out branch refuse if anything is staged, and keep your unstaged changes.</li>
           <li><strong>Pushed commits</strong> can only be rewritten after a confirmation, because it means a force-push and a different history for anyone who already pulled them. git-tm never pushes.</li>
           <li><strong>Refused when unsafe:</strong> during a rebase, merge, cherry-pick or bisect; for branches checked out in another worktree; and if the branch moved since the preview.</li>
+          <li><strong>No empty edits.</strong> An edit that changes nothing is refused, so it never gives later commits new IDs for nothing.</li>
           <li>Merge commits can be reworded but not squashed, dropped or reverted yet. Drop and revert need Git 2.40 or newer. Signed commits lose their signature when rewritten.</li>
         </ul>
 
@@ -223,6 +225,7 @@ git-tm --open</code></pre>
               <tr><td><kbd>Esc</kbd></td><td>Leave time travel mode, close the commit, or clear the search</td></tr>
               <tr><td><kbd>g</kbd> then <kbd>h</kbd> / <kbd>c</kbd> / <kbd>r</kbd> / <kbd>i</kbd></td><td>Go to History / Compare / Reflog / Insights</td></tr>
               <tr><td><kbd>?</kbd></td><td>Show all shortcuts</td></tr>
+              <tr><td>Right-click, <kbd>Shift</kbd>+<kbd>F10</kbd></td><td>Quick actions for a commit, branch or tag: open, time travel, compare, copy the SHA or name, and Edit in edit mode</td></tr>
             </tbody>
           </table>
         </div>

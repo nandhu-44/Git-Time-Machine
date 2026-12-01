@@ -53,7 +53,7 @@ git tm
 
 `git -C ../other-repo tm` works too. Use `git tm -h` for help: Git handles `git tm --help` itself and looks for a manual page instead.
 
-While it runs, press `o` in the terminal to open the browser, `h` to list these keys and `q` (or `Ctrl+C`) to stop.
+While it runs, press `o` in the terminal to open the browser, `r` to restart the server (picks up repository changes), `h` to list these keys and `q` (or `Ctrl+C`) to stop.
 
 | Option | Description |
 | --- | --- |
@@ -61,7 +61,7 @@ While it runs, press `o` in the terminal to open the browser, `h` to list these 
 | `--host <address>` | Interface to bind (default `127.0.0.1`) |
 | `-o, --open` | Open the browser once the server is running |
 | `--no-avatars` | Do not load author avatars from GitHub or Gravatar |
-| `--edit` | Allow changing history: reword, change author, squash, drop and revert (off by default; see [Edit mode](#edit-mode)) |
+| `--edit` | Allow changing history: reword, change author or date, squash, drop and revert (off by default; see [Edit mode](#edit-mode)) |
 | `-v, --version` | Print the version |
 | `-h, --help` | Print help |
 
@@ -114,7 +114,7 @@ While it runs, press `o` in the terminal to open the browser, `h` to list these 
 - Light and dark themes (follows your system by default)
 - Notices when the repository changes on disk and offers to refresh; if the git-tm process stops, the page says so and reconnects when it is back
 - Fetch all remotes with one click
-- Keyboard shortcuts: `j`/`k` to move, `Enter` to open, `t` for time travel mode, `←`/`→` to step through a journey, `/` to search, `Esc` to close, `g h`/`g c`/`g r`/`g i` to switch views, `?` for help
+- Keyboard shortcuts: `j`/`k` to move, `Enter` to open, `t` for time travel mode, `←`/`→` to step through a journey, `/` to search, `Esc` to close, `g h`/`g c`/`g r`/`g i` to switch views, `?` for help. Right-click a commit or a branch for quick actions such as copying the SHA or comparing
 - Works on phones and tablets
 
 ## Edit mode
@@ -125,9 +125,9 @@ Start git-tm with `--edit` and the time machine can change the past:
 git tm --edit
 ```
 
-Every commit gets an **Edit** menu:
+Every commit gets an **Edit** button (and an *Edit commit* item when you right-click it in History):
 
-- **Reword** the message, or **change the author** and date
+- **Reword** the message, **change the author**, or just **change the date**
 - **Squash** a commit into its parent
 - **Drop** a commit and its changes
 - **Revert** a commit: adds a new commit that undoes it, without rewriting anything
@@ -140,7 +140,7 @@ Edit mode is built to be hard to regret:
 - **Your work stays safe.** Message, author and squash edits never touch your working tree. Drop and revert refuse if you have staged changes, and stop if anything conflicts, leaving everything as it was.
 - **Pushed commits** can be rewritten only after a clear warning: it means a force-push and a different history for everyone else. git-tm never pushes for you.
 
-Drop and revert need Git 2.40 or newer. Backups stay until you delete them (`git for-each-ref refs/git-tm/backups/` lists them, `git update-ref -d <ref>` removes one).
+Each edit is printed in the terminal with its backup id. Drop and revert need Git 2.40 or newer. Backups stay until you delete them (`git for-each-ref refs/git-tm/backups/` lists them, `git update-ref -d <ref>` removes one).
 
 ## Use it from code
 
