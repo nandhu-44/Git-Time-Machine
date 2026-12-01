@@ -224,9 +224,9 @@ export function createCompare(app) {
     const pct = travel.removedCount && travel.addedCount && backSteps > 0 ? (backSteps / path.length) * 100 : !travel.addedCount ? 100 : 0;
     return html`<section class="travel" style="--back:${pct.toFixed(1)}%">
       <div class="travel-row">
-        <button type="button" class="icon-btn" data-act="step" data-d="-1" title="Step back (←)" aria-label="Previous step">${raw('<svg viewBox="0 0 16 16" class="i"><path d="M10 4 6 8l4 4"/></svg>')}</button>
+        <button type="button" class="icon-btn" data-act="step" data-d="-1" title="Step back (←)" aria-label="Previous step" ${index === 0 ? "disabled" : ""}>${raw('<svg viewBox="0 0 16 16" class="i"><path d="M10 4 6 8l4 4"/></svg>')}</button>
         <input type="range" class="travel-range" min="0" max="${path.length}" value="${index}" aria-label="Step through the journey from From to To">
-        <button type="button" class="icon-btn" data-act="step" data-d="1" title="Step forward (→)" aria-label="Next step">${raw('<svg viewBox="0 0 16 16" class="i"><path d="M6 4l4 4-4 4"/></svg>')}</button>
+        <button type="button" class="icon-btn" data-act="step" data-d="1" title="Step forward (→)" aria-label="Next step" ${index === path.length ? "disabled" : ""}>${raw('<svg viewBox="0 0 16 16" class="i"><path d="M6 4l4 4-4 4"/></svg>')}</button>
       </div>
       <div class="travel-ends muted small"><span>From</span><span>${plural(path.length, "step")} along the way</span><span>To</span></div>
       <div class="travel-now">${stepLabel()}</div>
@@ -244,6 +244,10 @@ export function createCompare(app) {
     if (box) {
       $(".travel-now", box).innerHTML = String(stepLabel());
       $(".travel-range", box).value = String(travel.index);
+      const prev = $('[data-act="step"][data-d="-1"]', box);
+      const next = $('[data-act="step"][data-d="1"]', box);
+      if (prev) prev.disabled = travel.index === 0;
+      if (next) next.disabled = travel.index === travel.path.length;
     }
     for (const row of $$(".mini-row", el)) row.classList.toggle("current", row.dataset.hash === currentTarget());
     if (!files) return;
@@ -259,7 +263,9 @@ export function createCompare(app) {
 
   function step(d) {
     if (!travel) return;
-    travel.index = Math.max(0, Math.min(travel.path.length, travel.index + d));
+    const next = Math.max(0, Math.min(travel.path.length, travel.index + d));
+    if (next === travel.index) return;
+    travel.index = next;
     showStep();
   }
 
@@ -312,6 +318,11 @@ export function createCompare(app) {
         travel = { ...r, diffFrom, index: atIndex > 0 ? atIndex : r.path.length };
       }
 
+      const refLink = (c, name) => {
+        if (c.hash === WORKTREE) return "working tree";
+        const label = name === c.hash || c.hash.startsWith(name) ? c.hash.slice(0, 6) : name;
+        return html`<a class="sha-link" href="#/commit/${c.hash}" title="Open commit ${c.hash}">${label}</a>`;
+      };
       out.innerHTML = String(html`
         <div class="cmp-summary">
           ${side("From", from, spec.from)}
@@ -322,8 +333,8 @@ export function createCompare(app) {
           ${spec.mode === "merge-base" && r.removedCount ? html`<span class="muted">Showing only what To added since they diverged.</span>` : ""}</p>
         ${from.hash === to.hash ? empty("Same commit", "From and To point at the same snapshot.") : ""}
         ${travel && spec.mode === "direct" ? timeline() : ""}
-        ${commitList("Applied: in To, not in From", r.added, r.addedCount, "added")}
-        ${commitList("Undone: in From, not in To", r.removed, r.removedCount, "removed")}
+        ${commitList(html`New in ${refLink(to, spec.to)} (${r.addedCount})`, r.added, r.addedCount, "added")}
+        ${commitList(html`Only in ${refLink(from, spec.from)} (${r.removedCount})`, r.removed, r.removedCount, "removed")}
         <div class="cmp-files"></div>`);
 
       if (from.hash === to.hash) {
@@ -360,7 +371,9 @@ export function createCompare(app) {
 
   el.addEventListener("input", (e) => {
     if (e.target.classList.contains("travel-range")) {
-      travel.index = Number(e.target.value);
+      const next = Number(e.target.value);
+      if (next === travel.index) return;
+      travel.index = next;
       showStep();
     } else if (e.target.name === "from" || e.target.name === "to") {
       e.target.dataset.worktree = "";
@@ -382,8 +395,11 @@ export function createCompare(app) {
       if (row && !e.target.closest("a")) {
         const i = travel ? travel.path.findIndex((c) => c.hash === row.dataset.hash) : -1;
         if (i >= 0 && $(".travel", el)) {
-          travel.index = i + 1;
-          showStep();
+          const next = i + 1;
+          if (next !== travel.index) {
+            travel.index = next;
+            showStep();
+          }
           $(".travel", el).scrollIntoView({ block: "nearest", behavior: "smooth" });
         } else {
           app.navigate(`#/commit/${row.dataset.hash}`);

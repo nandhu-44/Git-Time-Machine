@@ -4,7 +4,7 @@ export const WORKTREE = "WORKTREE";
 
 const avatarMap = Object.create(null);
 
-export async function api(path, params = {}, { method = "GET" } = {}) {
+export async function api(path, params = {}, { method = "GET", body } = {}) {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== "" && v !== false) qs.set(k, v === true ? "1" : String(v));
@@ -13,7 +13,9 @@ export async function api(path, params = {}, { method = "GET" } = {}) {
   const url = `/api/${path}${query ? `?${query}` : ""}`;
   let res;
   try {
-    res = await fetch(url, { method, headers: method === "GET" ? {} : { "x-git-tm": "1" } });
+    const headers = method === "GET" ? {} : { "x-git-tm": "1" };
+    if (body !== undefined) headers["content-type"] = "application/json";
+    res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     // No HTTP response. Either git-tm stopped, or the browser cancelled the
     // request (ad blockers do this to URLs that look like tracking). Ask the
@@ -31,7 +33,7 @@ export async function api(path, params = {}, { method = "GET" } = {}) {
   } catch {
     throw new Error(`Request failed (${res.status})`);
   }
-  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status, conflicts: data.conflicts });
   if (data && data.avatars) Object.assign(avatarMap, data.avatars);
   return data;
 }
@@ -176,18 +178,33 @@ export const icons = {
 
 // ------------------------------------------------------------------ toasts
 
-export function toast(message, type = "info", ms = 3500) {
+/** Show a toast. `action` ({ label, onClick }) adds a button, for example Undo. */
+export function toast(message, type = "info", ms = 3500, action = null) {
   const box = document.getElementById("toasts");
   const el = document.createElement("div");
   el.className = `toast toast-${type}`;
   el.setAttribute("role", type === "error" ? "alert" : "status");
-  el.textContent = message;
-  box.append(el);
-  requestAnimationFrame(() => el.classList.add("in"));
-  setTimeout(() => {
+  const text = document.createElement("span");
+  text.textContent = message;
+  el.append(text);
+  const close = () => {
     el.classList.remove("in");
     setTimeout(() => el.remove(), 250);
-  }, ms);
+  };
+  if (action) {
+    el.classList.add("has-action");
+    const btn = document.createElement("button");
+    btn.className = "btn btn-sm";
+    btn.textContent = action.label;
+    btn.addEventListener("click", () => {
+      close();
+      action.onClick();
+    });
+    el.append(btn);
+  }
+  box.append(el);
+  requestAnimationFrame(() => el.classList.add("in"));
+  setTimeout(close, ms);
 }
 
 export async function copyText(text, label = "Copied") {
@@ -226,3 +243,98 @@ export const storage = {
     } catch {}
   },
 };
+
+// ------------------------------------------------------------------ context menu
+
+let activeMenu = null;
+
+export function closeContextMenu() {
+  if (!activeMenu) return;
+  activeMenu.cleanup();
+  activeMenu = null;
+}
+
+/**
+ * Show a floating context menu at the pointer location.
+ * items: Array<{ label, icon?, cls?, onClick } | "sep">
+ * anchorEl: where to show the menu when it was opened from the keyboard (defaults to the event target).
+ */
+export function openContextMenu(e, items, anchorEl = null) {
+  if (typeof document === "undefined") return;
+  const list = items.filter(Boolean);
+  if (!list.length) return;
+  e.preventDefault();
+  closeContextMenu();
+
+  const menu = document.createElement("div");
+  menu.className = "ctx-menu";
+  menu.setAttribute("role", "menu");
+  const handlers = [];
+  menu.innerHTML = String(
+    html`${list.map((item) => {
+      if (item === "sep") return raw('<div class="ctx-sep" role="separator"></div>');
+      const idx = handlers.push(item.onClick) - 1;
+      return html`<button type="button" class="ctx-item${item.cls ? ` ${item.cls}` : ""}" role="menuitem" data-idx="${idx}">${item.icon ? raw(item.icon) : ""}<span>${item.label}</span></button>`;
+    })}`,
+  );
+  document.body.append(menu);
+
+  // Opened from the keyboard (Shift+F10 or the Menu key) there is no pointer position: anchor to the element.
+  const trigger = anchorEl || (e.target instanceof Element ? e.target : null);
+  const fromKeyboard = e.clientX === 0 && e.clientY === 0 && trigger;
+  const anchor = fromKeyboard ? trigger.getBoundingClientRect() : null;
+  const px = anchor ? anchor.left + Math.min(24, anchor.width / 2) : e.clientX;
+  const py = anchor ? anchor.bottom : e.clientY;
+  const rect = menu.getBoundingClientRect();
+  const x = Math.max(8, Math.min(px, window.innerWidth - rect.width - 8));
+  const y = Math.max(8, Math.min(py, window.innerHeight - rect.height - 8));
+  menu.style.left = `${x}px`;
+  menu.style.top = `${y}px`;
+
+  const onDown = (ev) => {
+    if (!menu.contains(ev.target)) closeContextMenu();
+  };
+  const onKey = (ev) => {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      closeContextMenu();
+      return;
+    }
+    const btns = [...menu.querySelectorAll(".ctx-item")];
+    if (!btns.length) return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      const i = btns.indexOf(document.activeElement);
+      const next = ev.key === "ArrowDown" ? (i + 1) % btns.length : (i - 1 + btns.length) % btns.length;
+      btns[next].focus();
+    }
+  };
+  const onScroll = () => closeContextMenu();
+  menu.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-idx]");
+    if (!btn) return;
+    const fn = handlers[Number(btn.dataset.idx)];
+    closeContextMenu();
+    fn?.();
+  });
+
+  document.addEventListener("pointerdown", onDown, true);
+  document.addEventListener("keydown", onKey, true);
+  window.addEventListener("scroll", onScroll, true);
+  window.addEventListener("resize", onScroll);
+
+  const returnFocus = document.activeElement;
+  if (fromKeyboard) menu.querySelector(".ctx-item")?.focus();
+
+  activeMenu = {
+    cleanup() {
+      const hadFocus = menu.contains(document.activeElement);
+      menu.remove();
+      if (hadFocus && returnFocus instanceof HTMLElement) returnFocus.focus({ preventScroll: true });
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onScroll);
+    },
+  };
+}

@@ -256,3 +256,14 @@ test("reflog marks commits unreachable from any branch or tag as orphaned", asyn
   }
 });
 
+
+test("git() allowExit returns listed exit codes with stdout instead of failing", async () => {
+  const ok = await git(fx.repo, ["merge-base", "--is-ancestor", "HEAD~1", "HEAD"], { allowExit: [1] });
+  assert.deepEqual(ok, { stdout: "", code: 0 });
+  const no = await git(fx.repo, ["merge-base", "--is-ancestor", "HEAD", "HEAD~1"], { allowExit: [1] });
+  assert.equal(no.code, 1);
+  // Real failures (128) still reject.
+  await assert.rejects(git(fx.repo, ["rev-parse", "--verify", "no-such-ref-at-all"], { allowExit: [1] }), GitError);
+  // Without allowExit nothing changes for existing callers.
+  assert.equal(typeof (await git(fx.repo, ["rev-parse", "HEAD"])), "string");
+});

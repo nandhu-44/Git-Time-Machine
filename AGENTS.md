@@ -1,6 +1,6 @@
 # Git Time Machine (`git-tm`)
 
-Zero-dependency local web UI and Node.js API for exploring Git history (commit graph, diffs, blame, reflog, insights, and time travel). Node.js >= 18.3, plain ES modules, no build step, MIT.
+Zero-dependency local web UI and Node.js API for exploring Git history (commit graph, diffs, blame, reflog, insights, and time travel), with an opt-in edit mode (`--edit`) for changing history safely. Node.js >= 18.3, plain ES modules, no build step, MIT.
 
 ## Commands
 
@@ -13,17 +13,19 @@ Zero-dependency local web UI and Node.js API for exploring Git history (commit g
 Browser (`api()` in `src/public/js/ui.js`) -> HTTP route (`src/server.js`) -> `Repo` method (`src/git.js`) -> `git` CLI.
 
 - `src/git.js` — `Repo` class and `git()` runner (NUL/record-separated output, LRU cache for immutable objects).
-- `src/server.js` — `node:http` server, JSON API, loopback Host check, strict CSP, CSRF header check.
+- `src/edit.js` — Edit mode engine: plan (no side effects), apply (compare-and-swap), backups and undo. The only module that changes refs or the working tree.
+- `src/server.js` — `node:http` server, JSON API, loopback Host check, strict CSP, CSRF header check, edit routes (only with `--edit`).
 - `src/cli.js` — CLI arg parsing (`node:util` `parseArgs`), startup, interactive TTY shortcuts.
 - `src/index.js` & `src/types/*.d.ts` — Public JS API and TypeScript declarations.
-- `src/public/` — Vanilla ESM frontend (`app.css`, `index.html`, `js/{main,history,compare,detail,diff,highlight,graph,reflog,insights,ui}.js`).
+- `src/public/` — Vanilla ESM frontend (`app.css`, `index.html`, `js/{main,history,compare,detail,diff,highlight,graph,reflog,insights,edit,ui}.js`).
 - `test/` — `node:test` suites using throwaway git repos from `test/fixture.js`.
 - `docs/` — Static GitHub Pages site (`git-time-machine.js.org`).
 
 ## Non-Negotiable Rules
 
 - **Zero runtime dependencies.** Use only Node stdlib and built-in browser APIs. No bundlers, frameworks, or build steps.
-- **Read-only.** Never run git commands that mutate history, refs, or the working tree (`git fetch` is the only network write).
+- **Read-only by default.** Outside edit mode, never run git commands that mutate history, refs, or the working tree (`git fetch` is the only network write).
+- **Edit mode is opt-in and contained.** All mutations live in `src/edit.js` and only run when started with `--edit` on a loopback host. Every edit is planned without side effects (`commit-tree`, `merge-tree --write-tree`), previewed, applied with a compare-and-swap on the branch tip (`update-ref <ref> <new> <old>`), and backed up under `refs/git-tm/backups/<id>` so it can be undone. Never move refs any other way, never touch the index or working tree for tree-preserving edits, and refuse rather than risk losing staged or uncommitted work.
 - **Escape & validate everything.**
   - Git: pass user revisions through `checkRev()`, paths through `checkPath()`, and place paths after `--`. Always use machine-readable flags (`-z`, `--format=...%x00...%x1e`).
   - UI: render all dynamic content with the `html` tagged template from `src/public/js/ui.js`. Use `raw()` only for trusted HTML you constructed yourself.

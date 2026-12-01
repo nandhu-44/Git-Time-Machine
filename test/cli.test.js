@@ -118,3 +118,11 @@ test("-p 0 starts a server and can be stopped cleanly", async (t) => {
     rmSync(fx.dir, { recursive: true, force: true });
   }
 });
+
+test("--edit is listed in help and refused on a non-loopback host", async () => {
+  const help = await run(["--help"], root);
+  assert.match(help.stdout, /--edit/);
+  const { code, stderr } = await run(["--edit", "--host", "0.0.0.0", "."], root);
+  assert.equal(code, 1);
+  assert.match(stderr, /--edit only works on 127\.0\.0\.1/);
+});

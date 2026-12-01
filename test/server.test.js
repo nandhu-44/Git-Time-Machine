@@ -88,6 +88,19 @@ test("malformed URLs are a bad request, not a server error", async () => {
   assert.equal(res.status, 400);
 });
 
+test("edit routes are off unless the server is started in edit mode", async () => {
+  const repo = JSON.parse((await request("/api/repo")).body);
+  assert.equal(repo.edit, false);
+  assert.equal((await request("/api/edit/backups")).status, 403);
+  const res = await request("/api/edit/preview", { method: "POST", headers: { "x-git-tm": "1", "content-type": "application/json" } });
+  assert.equal(res.status, 403);
+  assert.match(JSON.parse(res.body).error, /--edit/);
+});
+
+test("edit mode refuses non-loopback hosts", () => {
+  assert.throws(() => createServer({}, { host: "0.0.0.0", edit: true }), /loopback/);
+});
+
 test("POST endpoints require the custom header", async () => {
   const res = await request("/api/fetch", { method: "POST" });
   assert.equal(res.status, 403);
@@ -105,4 +118,33 @@ test("listen moves to the next free port", async () => {
   const p = await listen(other, port, "127.0.0.1");
   assert.ok(p > port);
   other.close();
+});
+
+test("a throwing onLog never fails the request or logs it twice", async () => {
+  const calls = [];
+  const s = createServer(await openRepo(fx.repo), {
+    avatars: false,
+    onLog: (e) => {
+      calls.push(e.status);
+      throw new Error("logger broke");
+    },
+  });
+  const p = await listen(s, 0, "127.0.0.1");
+  const errors = [];
+  const orig = console.error;
+  console.error = (m) => errors.push(String(m));
+  try {
+    const res = await new Promise((resolve, reject) => {
+      http.get({ host: "127.0.0.1", port: p, path: "/api/repo", headers: { host: `localhost:${p}` } }, (r) => {
+        r.resume();
+        r.on("end", () => resolve(r.statusCode));
+      }).on("error", reject);
+    });
+    assert.equal(res, 200);
+    assert.deepEqual(calls, [200], "logged once, as a success");
+    assert.match(errors.join("\n"), /onLog failed: Error: logger broke/);
+  } finally {
+    console.error = orig;
+    s.close();
+  }
 });

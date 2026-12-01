@@ -1,4 +1,4 @@
-import { api, html, raw, $, $$, icons, toast, storage, WORKTREE } from "./ui.js";
+import { api, html, raw, $, $$, icons, toast, storage, copyText, openContextMenu, WORKTREE } from "./ui.js";
 import { createHistory } from "./history.js";
 import { createCompare } from "./compare.js";
 import { createReflog } from "./reflog.js";
@@ -35,6 +35,21 @@ const app = {
     app.repo = await api("repo");
     renderRepo();
     renderSidebar();
+  },
+
+  /** After git-tm itself changed history: refresh every view without the "changed on disk" banner. */
+  async afterEdit() {
+    await app.reloadRepo();
+    try {
+      fingerprint = (await api("state")).fingerprint;
+    } catch {
+      /* the next poll catches up */
+    }
+    $("#banner").hidden = true;
+    app.views.history.reload();
+    app.views.reflog.invalidate();
+    app.views.insights.invalidate();
+    if (app.current === "reflog") app.views.reflog.load();
   },
 };
 
@@ -92,8 +107,32 @@ function renderRepo() {
   const r = app.repo;
   const where = r.branch ?? (r.head ? `detached at ${r.head.slice(0, 7)}` : "no commits yet");
   $("#repo").innerHTML = String(html`<span class="repo-name" title="${r.root}">${r.name}</span>
-    <span class="repo-branch" title="Current branch">${raw(icons.branch)}${where}</span>`);
+    <span class="repo-branch" title="Current branch">${raw(icons.branch)}${where}</span>
+    ${r.edit ? html`<span class="edit-badge" title="Started with --edit: history can be changed. Every edit is backed up and can be undone.">Edit mode</span>` : ""}`);
   document.title = `${r.name} · Git Time Machine`;
+  const mb = $("#mode-banner");
+  if (mb) {
+    if (r.edit) {
+      mb.className = "mode-banner edit";
+      mb.hidden = false;
+      mb.innerHTML = String(html`<span><strong>Edit mode active</strong> — read-only protection is off. History can be rewritten here; every edit is previewed and backed up for Undo.</span>`);
+      mb.onclick = null;
+    } else {
+      const show = !storage.get("hide-edit-hint", false);
+      mb.className = "mode-banner";
+      mb.hidden = !show;
+      if (show && !mb.childElementCount) {
+        mb.innerHTML = String(html`<span><strong>Read-only mode</strong> — want to reword, squash, drop, or revert commits? Restart with <code>git-tm --edit</code></span>
+          <button class="icon-btn" data-act="dismiss-mode" title="Dismiss" aria-label="Dismiss">${raw(icons.close)}</button>`);
+        mb.onclick = (e) => {
+          if (e.target.closest("[data-act=dismiss-mode]")) {
+            mb.hidden = true;
+            storage.set("hide-edit-hint", true);
+          }
+        };
+      }
+    }
+  }
 }
 
 const collapsed = new Set(storage.get("collapsed", ["tags"]));
@@ -380,6 +419,27 @@ async function boot() {
     if (!$("#search").value && app.filter) app.setFilter(null);
   });
   $("#sidebar").addEventListener("click", onSidebarClick);
+  $("#sidebar").addEventListener("contextmenu", (e) => {
+    const item = e.target.closest("[data-ref]");
+    if (!item || !item.dataset.ref) return;
+    const ref = item.dataset.ref;
+    const base = app.repo.branch || "HEAD";
+    openContextMenu(e, [
+      { label: "View history", icon: icons.history, onClick: () => app.setRef(ref) },
+      ref !== base
+        ? {
+            label: `Compare with ${base}`,
+            icon: icons.compare,
+            onClick: () => {
+              closeSidebar();
+              app.navigate(`#/compare/${encodeURIComponent(base)}...${encodeURIComponent(ref)}`);
+            },
+          }
+        : null,
+      "sep",
+      { label: "Copy ref name", icon: icons.copy, onClick: () => copyText(ref, "Ref name copied") },
+    ]);
+  });
   $("#sidebar").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && e.target.matches("[data-ref]")) app.setRef(e.target.dataset.ref || null);
   });

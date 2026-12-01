@@ -1,6 +1,7 @@
 // Reflog view: recent HEAD movements and read-only recovery of lost commits.
 
 import { api, html, raw, $, avatar, refBadges, relTime, fullDate, short, plural, icons, copyText, loading, errorBox, empty } from "./ui.js";
+import { mountBackups } from "./edit.js";
 
 const PAGE = 200;
 
@@ -50,6 +51,7 @@ export function createReflog(app) {
       entries = [];
       done = true;
       expanded.clear();
+      backupsEl = null;
       el.innerHTML = String(html`
         <div class="page-head">
           <h1>Reflog</h1>
@@ -136,10 +138,34 @@ export function createReflog(app) {
           <h1>Reflog</h1>
           <p class="muted">Recent <code>HEAD</code> movements — read-only.</p>
         </div>
+        ${backupsSlot()}
         ${empty("No reflog entries", "Git records HEAD movements here as you commit, checkout, reset, or rebase.")}`);
+      mountSlot();
       return;
     }
 
+    drawFull();
+  }
+
+  // Edits made in edit mode, with Undo, shown above the reflog when git-tm runs with --edit.
+  // One element per load, moved into place on each redraw, so typing in the filter doesn't refetch it.
+  let backupsEl = null;
+  function backupsSlot() {
+    return app.repo?.edit ? html`<div id="edit-backups"></div>` : "";
+  }
+
+  function mountSlot() {
+    const slot = $("#edit-backups", el);
+    if (!slot) return;
+    if (!backupsEl) {
+      backupsEl = document.createElement("section");
+      backupsEl.className = "edit-backups";
+      mountBackups(backupsEl, app);
+    }
+    slot.replaceWith(backupsEl);
+  }
+
+  function drawFull() {
     const lostCount = entries.filter((e) => e.orphaned).length;
     const list = filtered();
     const hadFocus = document.activeElement?.id === "reflog-filter";
@@ -150,6 +176,7 @@ export function createReflog(app) {
         <h1>Reflog</h1>
         <p class="muted">Recent <code>HEAD</code> movements — inspect or recover commits lost to <code>reset</code>, <code>rebase</code>, <code>amend</code>, or deleted branches.</p>
       </div>
+      ${backupsSlot()}
       <div class="reflog-bar">
         <div class="seg" role="group" aria-label="Filter reflog">
           <button data-filter="all" aria-pressed="${!onlyLost}">All <span class="seg-count">${entries.length}</span></button>
@@ -163,6 +190,8 @@ export function createReflog(app) {
         ? html`<div class="reflog-list">${list.map(renderItem)}</div>`
         : empty(onlyLost ? "No lost commits in reflog" : "No matching reflog entries", onlyLost ? "Every recent HEAD commit is reachable from a branch or tag." : "Try clearing the filter.")}
       ${!done ? html`<div class="reflog-more"><button class="btn" data-act="more">Load older entries</button></div>` : ""}`);
+
+    mountSlot();
 
     if (hadFocus) {
       const inp = $("#reflog-filter", el);
