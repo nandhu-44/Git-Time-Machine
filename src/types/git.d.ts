@@ -166,6 +166,40 @@ export interface Blame {
   commits: Record<string, { author?: string; email?: string; date?: number; subject?: string }>;
 }
 
+export interface ReflogOptions {
+  /** Ref whose reflog to read. Default: `"HEAD"`. */
+  ref?: string;
+  skip?: number;
+  /** Page size, 1 to 1000. Default 200. */
+  limit?: number;
+}
+
+export interface ReflogEntry {
+  hash: string;
+  /** Selector such as `HEAD@{0}`. */
+  selector: string;
+  /** Numeric reflog index (0 = newest). */
+  index: number;
+  /** Parsed action kind such as `commit`, `amend`, `checkout`, `reset`, `rebase`, `merge`, `pull`. */
+  action: string;
+  /** Reflog message (`%gs`). */
+  message: string;
+  /** When the movement occurred, Unix seconds. */
+  date: number;
+  author: string;
+  email: string;
+  subject: string;
+  refs: Ref[];
+  /** True when the commit is not reachable from any local branch, remote branch, or tag. */
+  orphaned: boolean;
+}
+
+export interface ReflogPage {
+  entries: ReflogEntry[];
+  /** True when there are no more entries. */
+  done: boolean;
+}
+
 export interface Insights {
   total: number;
   first: number | null;
@@ -209,6 +243,8 @@ export interface Repo {
   tree(rev: string, dir?: string): Promise<{ rev: string; path: string; entries: TreeEntry[] }>;
   blob(rev: string, file: string): Promise<Blob>;
   blame(rev: string, file: string): Promise<Blame>;
+  /** Recent reflog entries (default HEAD) with orphaned-commit detection. */
+  reflog(options?: ReflogOptions): Promise<ReflogPage>;
   /** Activity for one revision, or for all branches when omitted. */
   insights(ref?: string): Promise<Insights>;
   /** `git fetch --all --prune`. */

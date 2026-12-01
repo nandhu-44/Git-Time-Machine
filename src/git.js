@@ -626,6 +626,67 @@ class Repo {
     });
   }
 
+  // ---------------------------------------------------------- reflog
+
+  async reflog({ ref = "HEAD", skip = 0, limit = 200 } = {}) {
+    checkRev(ref);
+    const n = Math.max(1, Math.min(Number(limit) || 200, 1000));
+    const offset = Math.max(0, Number(skip) || 0);
+    const format = ["%H", "%gd", "%gs", "%ct", "%an", "%ae", "%s", "%D"].join("%x00") + "%x1e";
+    const out = await tryGit(this.root, [
+      "reflog",
+      "show",
+      `--format=${format}`,
+      "--decorate=full",
+      "--date=unix",
+      `--skip=${offset}`,
+      `-n`,
+      String(n + 1),
+      ref,
+    ]);
+    if (!out) return { entries: [], done: true };
+
+    const entries = [];
+    for (const rec of out.split(RS)) {
+      const r = rec.replace(/^\n/, "");
+      if (!r) continue;
+      const [hash, gd, gs, ct, an, ae, subject, refs] = r.split(FS);
+      if (!hash || hash.length < 40) continue;
+      const idx = offset + entries.length;
+      const tsMatch = gd ? gd.match(/@\{(\d+)\}$/) : null;
+      const message = gs ?? "";
+      entries.push({
+        hash,
+        selector: `${ref}@{${idx}}`,
+        index: idx,
+        action: parseReflogAction(message),
+        message,
+        date: tsMatch ? Number(tsMatch[1]) : Number(ct) || 0,
+        author: an ?? "",
+        email: ae ?? "",
+        subject: subject ?? "",
+        refs: parseDecorations(refs),
+        orphaned: false,
+      });
+    }
+
+    const done = entries.length <= n;
+    if (!done) entries.pop();
+
+    if (entries.length) {
+      const unique = [...new Set(entries.map((e) => e.hash))];
+      const lostOut = await tryGit(this.root, ["rev-list", "--stdin", "--not", "--branches", "--remotes", "--tags"], {
+        input: unique.join("\n") + "\n",
+      });
+      if (lostOut) {
+        const lost = new Set(lostOut.trim().split("\n").filter(Boolean));
+        for (const e of entries) e.orphaned = lost.has(e.hash);
+      }
+    }
+
+    return { entries, done };
+  }
+
   // ---------------------------------------------------------- insights
 
   async insights(ref) {
@@ -679,6 +740,18 @@ class Repo {
   fetch() {
     return this.run(["fetch", "--all", "--prune", "--quiet"], { timeout: 180_000 });
   }
+}
+
+function parseReflogAction(msg) {
+  if (!msg) return "other";
+  const lower = msg.toLowerCase();
+  if (lower.startsWith("commit (amend):")) return "amend";
+  if (lower.startsWith("commit (merge):")) return "merge";
+  if (lower.startsWith("commit (initial):") || lower.startsWith("commit:")) return "commit";
+  if (lower.startsWith("rebase")) return "rebase";
+  if (lower.startsWith("pull")) return "pull";
+  const m = lower.match(/^([a-z][a-z0-9-]*)(?=[:\s]|$)/);
+  return m ? m[1] : "other";
 }
 
 function emptyInsights() {

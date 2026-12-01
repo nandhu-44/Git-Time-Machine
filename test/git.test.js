@@ -214,3 +214,45 @@ test("git() always resolves with a plain string, even when output is cut off", a
   const buf = await git(fx.repo, ["log"], { raw: true, maxBytes: 20 });
   assert.equal(buf.truncated, true);
 });
+
+test("reflog lists recent HEAD movements with actions and pagination", async () => {
+  const p1 = await repo.reflog({ limit: 2 });
+  assert.equal(p1.entries.length, 2);
+  assert.equal(p1.done, false);
+  assert.equal(p1.entries[0].selector, "HEAD@{0}");
+  assert.equal(p1.entries[0].index, 0);
+  assert.ok(p1.entries[0].action);
+  assert.ok(p1.entries[0].date > 0);
+  assert.equal(p1.entries[0].orphaned, false);
+
+  const p2 = await repo.reflog({ skip: 2, limit: 2 });
+  assert.equal(p2.entries.length, 2);
+  assert.equal(p2.entries[0].selector, "HEAD@{2}");
+  assert.equal(p2.entries[0].index, 2);
+});
+
+test("reflog marks commits unreachable from any branch or tag as orphaned", async () => {
+  const tmp = makeFixture();
+  try {
+    const r = await openRepo(tmp.repo);
+    // Create a commit on main, then hard-reset back so it becomes orphaned in the reflog.
+    writeFileSync(path.join(tmp.repo, "lost.txt"), "important work\n");
+    await git(tmp.repo, ["add", "lost.txt"]);
+    await git(tmp.repo, ["-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "-m", "Lost commit"]);
+    const lostHash = (await git(tmp.repo, ["rev-parse", "HEAD"])).trim();
+    await git(tmp.repo, ["reset", "--hard", "HEAD~1"]);
+
+    const res = await r.reflog({ limit: 10 });
+    assert.equal(res.entries[0].action, "reset");
+    assert.equal(res.entries[0].orphaned, false);
+
+    const lostEntry = res.entries.find((e) => e.hash === lostHash);
+    assert.ok(lostEntry, "lost commit should appear in reflog");
+    assert.equal(lostEntry.action, "commit");
+    assert.equal(lostEntry.orphaned, true);
+    assert.equal(lostEntry.subject, "Lost commit");
+  } finally {
+    rmSync(tmp.dir, { recursive: true, force: true });
+  }
+});
+
