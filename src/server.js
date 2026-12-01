@@ -203,6 +203,16 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = 
     res.end(body);
   }
 
+  // A broken logger must never fail a request, or get the same request logged twice by the error path.
+  const logRequest = (event) => {
+    if (!onLog || event.path === "/api/state") return;
+    try {
+      onLog(event);
+    } catch (err) {
+      console.error(`onLog failed: ${err?.stack || err}`);
+    }
+  };
+
   return http.createServer(async (req, res) => {
     let apiUrl = null;
     const started = onLog ? performance.now() : 0;
@@ -223,15 +233,11 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = 
       if (req.method !== "GET" && req.headers["x-git-tm"] !== "1") return json(res, 403, { error: "Forbidden" });
       const data = await route(url.searchParams, req);
       json(res, 200, data);
-      if (onLog && url.pathname !== "/api/state") {
-        onLog({ method: req.method, path: url.pathname, query: url.searchParams, status: 200, ms: Math.round(performance.now() - started) });
-      }
+      logRequest({ method: req.method, path: url.pathname, query: url.searchParams, status: 200, ms: Math.round(performance.now() - started) });
     } catch (err) {
       const status = err instanceof GitError ? err.status : 500;
       if (status >= 500) console.error(`${req.method} ${req.url}: ${err instanceof GitError ? err.message : err.stack}`);
-      if (onLog && apiUrl && apiUrl.pathname !== "/api/state") {
-        onLog({ method: req.method, path: apiUrl.pathname, query: apiUrl.searchParams, status, ms: Math.round(performance.now() - started), error: err.message });
-      }
+      if (apiUrl) logRequest({ method: req.method, path: apiUrl.pathname, query: apiUrl.searchParams, status, ms: Math.round(performance.now() - started), error: err.message });
       if (res.headersSent) res.destroy();
       else json(res, status, { error: err.message || "Internal error", ...(err.conflicts ? { conflicts: err.conflicts } : {}) });
     }

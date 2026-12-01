@@ -6,6 +6,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { openRepo } from "./git.js";
 import { createServer, listen } from "./server.js";
+import { listenAgain } from "./listen-again.js";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -215,17 +216,20 @@ async function main() {
     reloading = true;
     const t0 = performance.now();
     try {
+      // Open the repository first: if that fails, the running server keeps serving.
+      const nextRepo = await openRepo(target);
       const old = server;
       await new Promise((resolve) => {
-        old.close(resolve);
+        old.close(() => resolve()); // also resolves when a previous reload left it not listening
         old.closeAllConnections?.();
       });
-      repo = await openRepo(target);
+      repo = nextRepo;
       server = createServer(repo, { avatars: !values["no-avatars"], host: values.host, edit: values.edit, onEdit, onLog });
-      await listen(server, actual, values.host, 0);
+      await listenAgain(server, actual, values.host);
       log(c.green("reload "), `restarted server on ${c.cyan(url)}`, c.dim(` (${Math.round(performance.now() - t0)} ms)`));
     } catch (err) {
-      log(c.red("reload "), `failed: ${err.message}`);
+      const why = err.code === "EADDRINUSE" ? `port ${actual} is in use by another program` : err.message;
+      log(c.red("reload "), `failed: ${why}. Press r to try again, or q to quit.`);
     } finally {
       reloading = false;
     }

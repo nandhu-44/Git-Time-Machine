@@ -119,3 +119,32 @@ test("listen moves to the next free port", async () => {
   assert.ok(p > port);
   other.close();
 });
+
+test("a throwing onLog never fails the request or logs it twice", async () => {
+  const calls = [];
+  const s = createServer(await openRepo(fx.repo), {
+    avatars: false,
+    onLog: (e) => {
+      calls.push(e.status);
+      throw new Error("logger broke");
+    },
+  });
+  const p = await listen(s, 0, "127.0.0.1");
+  const errors = [];
+  const orig = console.error;
+  console.error = (m) => errors.push(String(m));
+  try {
+    const res = await new Promise((resolve, reject) => {
+      http.get({ host: "127.0.0.1", port: p, path: "/api/repo", headers: { host: `localhost:${p}` } }, (r) => {
+        r.resume();
+        r.on("end", () => resolve(r.statusCode));
+      }).on("error", reject);
+    });
+    assert.equal(res, 200);
+    assert.deepEqual(calls, [200], "logged once, as a success");
+    assert.match(errors.join("\n"), /onLog failed: Error: logger broke/);
+  } finally {
+    console.error = orig;
+    s.close();
+  }
+});
