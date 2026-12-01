@@ -328,8 +328,8 @@ export function createCompare(app) {
           ${spec.mode === "merge-base" && r.removedCount ? html`<span class="muted">Showing only what To added since they diverged.</span>` : ""}</p>
         ${from.hash === to.hash ? empty("Same commit", "From and To point at the same snapshot.") : ""}
         ${travel && spec.mode === "direct" ? timeline() : ""}
-        ${commitList("Applied: in To, not in From", r.added, r.addedCount, "added")}
-        ${commitList("Undone: in From, not in To", r.removed, r.removedCount, "removed")}
+        ${commitList(`Only in ${spec.to === WORKTREE ? "working tree" : spec.to} (added)`, r.added, r.addedCount, "added")}
+        ${commitList(`Only in ${spec.from === WORKTREE ? "working tree" : spec.from} (not in ${spec.to === WORKTREE ? "working tree" : spec.to})`, r.removed, r.removedCount, "removed")}
         <div class="cmp-files"></div>`);
 
       if (from.hash === to.hash) {

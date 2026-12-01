@@ -110,6 +110,21 @@ function renderRepo() {
     <span class="repo-branch" title="Current branch">${raw(icons.branch)}${where}</span>
     ${r.edit ? html`<span class="edit-badge" title="Started with --edit: history can be changed. Every edit is backed up and can be undone.">Edit mode</span>` : ""}`);
   document.title = `${r.name} · Git Time Machine`;
+  const mb = $("#mode-banner");
+  if (mb) {
+    const show = !r.edit && !storage.get("hide-edit-hint", false);
+    mb.hidden = !show;
+    if (show && !mb.childElementCount) {
+      mb.innerHTML = String(html`<span><strong>Read-only mode</strong> — want to reword, squash, drop, or revert commits? Restart with <code>git-tm --edit</code></span>
+        <button class="icon-btn" data-act="dismiss-mode" title="Dismiss" aria-label="Dismiss">${raw(icons.close)}</button>`);
+      mb.onclick = (e) => {
+        if (e.target.closest("[data-act=dismiss-mode]")) {
+          mb.hidden = true;
+          storage.set("hide-edit-hint", true);
+        }
+      };
+    }
+  }
 }
 
 const collapsed = new Set(storage.get("collapsed", ["tags"]));

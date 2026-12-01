@@ -293,7 +293,7 @@ export async function mountChanges(el, opts) {
       $(".summary", el).innerHTML = String(summaryHtml(files, additions, deletions));
       const box = $(".files", el);
       box.innerHTML = files.length
-        ? String(files.map((f, i) => html`<section class="file" data-i="${i}">${fileHeader(f)}<div class="file-body" hidden></div></section>`))
+        ? files.map((f, i) => String(html`<section class="file" data-i="${i}">${fileHeader(f)}<div class="file-body" hidden></div></section>`)).join("")
         : emptyMsg;
       const expandBtn = $('[data-act="expand-all"]', el);
       if (expandBtn) expandBtn.textContent = "Expand all";
