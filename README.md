@@ -6,7 +6,10 @@
   <p>Explore any Git repository's history in your browser.<br>
   Commit graph, diffs, blame, insights and time travel between any two commits. One command, zero dependencies.</p>
 
+  <a href="https://github.com/nandhu-44/Git-Time-Machine/actions/workflows/ci.yml"><img src="https://github.com/nandhu-44/Git-Time-Machine/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://www.npmjs.com/package/git-tm"><img src="https://img.shields.io/npm/v/git-tm?color=f05133" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/git-tm"><img src="https://img.shields.io/npm/dm/git-tm?color=f05133" alt="npm downloads per month"></a>
+  <img src="https://img.shields.io/node/v/git-tm?color=339933" alt="node version">
   <img src="https://img.shields.io/badge/dependencies-0-2ea44f" alt="zero dependencies">
   <img src="https://img.shields.io/npm/l/git-tm" alt="license">
   <a href="https://git-time-machine.js.org"><img src="https://img.shields.io/badge/docs-git--time--machine.js.org-0969da" alt="documentation"></a>
