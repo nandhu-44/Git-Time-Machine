@@ -318,6 +318,11 @@ export function createCompare(app) {
         travel = { ...r, diffFrom, index: atIndex > 0 ? atIndex : r.path.length };
       }
 
+      const refLink = (c, name) => {
+        if (c.hash === WORKTREE) return "working tree";
+        const label = name === c.hash || c.hash.startsWith(name) ? c.hash.slice(0, 6) : name;
+        return html`<a class="sha-link" href="#/commit/${c.hash}" title="Open commit ${c.hash}">${label}</a>`;
+      };
       out.innerHTML = String(html`
         <div class="cmp-summary">
           ${side("From", from, spec.from)}
@@ -328,8 +333,8 @@ export function createCompare(app) {
           ${spec.mode === "merge-base" && r.removedCount ? html`<span class="muted">Showing only what To added since they diverged.</span>` : ""}</p>
         ${from.hash === to.hash ? empty("Same commit", "From and To point at the same snapshot.") : ""}
         ${travel && spec.mode === "direct" ? timeline() : ""}
-        ${commitList(`Only in ${spec.to === WORKTREE ? "working tree" : spec.to} (added)`, r.added, r.addedCount, "added")}
-        ${commitList(`Only in ${spec.from === WORKTREE ? "working tree" : spec.from} (not in ${spec.to === WORKTREE ? "working tree" : spec.to})`, r.removed, r.removedCount, "removed")}
+        ${commitList(html`New in ${refLink(to, spec.to)} (${r.addedCount})`, r.added, r.addedCount, "added")}
+        ${commitList(html`Only in ${refLink(from, spec.from)} (${r.removedCount})`, r.removed, r.removedCount, "removed")}
         <div class="cmp-files"></div>`);
 
       if (from.hash === to.hash) {
