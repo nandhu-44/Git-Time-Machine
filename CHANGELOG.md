@@ -2,6 +2,31 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## v2.0.0: Edit mode
+
+_Released 2026-12-01_
+
+The time machine can now change the past, if you ask it to. git-tm stays read-only unless you start it with `--edit`.
+
+#### New
+- **Edit mode** (`git tm --edit`): every commit gets an Edit menu to **reword** it, **change the author** or date, **squash** it into its parent, **drop** it, or **revert** it with a new commit.
+- **Preview the new timeline** before anything changes: which commits get new IDs, the file changes at the branch tip, and which branches and tags keep the old commits.
+- **Undo anything:** each edit backs up the branch under `refs/git-tm/backups/`. Undo from the toast or from *Edits by git-tm* in the Reflog view, or restore the old timeline as a new branch.
+- **Terminal audit log:** every edit is printed where git-tm runs, with its backup id.
+- **JavaScript API:** `planEdit`, `applyEdit`, `listBackups` and `undoEdit`, from `git-tm` or `git-tm/edit`, with TypeScript types. `git()` gains `env` and `allowExit` options.
+
+#### Safety
+- `--edit` only works on a local address (`127.0.0.1`, `localhost` or `::1`).
+- Edits are applied with a compare-and-swap on the branch tip, so nothing happens if the branch moved since the preview.
+- Reword, author and squash never touch the working tree or staged changes. Drop and revert refuse when changes are staged, and stop on any conflict with nothing changed.
+- Rewriting commits that are already pushed needs an explicit confirmation. git-tm never pushes.
+- Refused during a rebase, merge, cherry-pick or bisect, and for branches checked out in another worktree.
+
+#### Notes
+- Drop and revert need Git 2.40 or newer. Merge commits can be reworded, but not squashed, dropped or reverted yet. Signed commits lose their signature when rewritten.
+
+**Contributors:** @nandhu-44
+
 ## v1.2.0: Reflog, syntax highlighting and terminal shortcuts
 
 _Released 2026-12-01_
