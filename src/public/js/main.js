@@ -112,17 +112,25 @@ function renderRepo() {
   document.title = `${r.name} · Git Time Machine`;
   const mb = $("#mode-banner");
   if (mb) {
-    const show = !r.edit && !storage.get("hide-edit-hint", false);
-    mb.hidden = !show;
-    if (show && !mb.childElementCount) {
-      mb.innerHTML = String(html`<span><strong>Read-only mode</strong> — want to reword, squash, drop, or revert commits? Restart with <code>git-tm --edit</code></span>
-        <button class="icon-btn" data-act="dismiss-mode" title="Dismiss" aria-label="Dismiss">${raw(icons.close)}</button>`);
-      mb.onclick = (e) => {
-        if (e.target.closest("[data-act=dismiss-mode]")) {
-          mb.hidden = true;
-          storage.set("hide-edit-hint", true);
-        }
-      };
+    if (r.edit) {
+      mb.className = "mode-banner edit";
+      mb.hidden = false;
+      mb.innerHTML = String(html`<span><strong>Edit mode active</strong> — read-only protection is off. History can be rewritten here; every edit is previewed and backed up for Undo.</span>`);
+      mb.onclick = null;
+    } else {
+      const show = !storage.get("hide-edit-hint", false);
+      mb.className = "mode-banner";
+      mb.hidden = !show;
+      if (show && !mb.childElementCount) {
+        mb.innerHTML = String(html`<span><strong>Read-only mode</strong> — want to reword, squash, drop, or revert commits? Restart with <code>git-tm --edit</code></span>
+          <button class="icon-btn" data-act="dismiss-mode" title="Dismiss" aria-label="Dismiss">${raw(icons.close)}</button>`);
+        mb.onclick = (e) => {
+          if (e.target.closest("[data-act=dismiss-mode]")) {
+            mb.hidden = true;
+            storage.set("hide-edit-hint", true);
+          }
+        };
+      }
     }
   }
 }

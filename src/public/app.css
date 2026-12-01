@@ -306,6 +306,16 @@ kbd {
   height: 24px;
 }
 
+.mode-banner.edit {
+  border-color: color-mix(in srgb, var(--lane-4) 45%, transparent);
+  background: color-mix(in srgb, var(--lane-4) 14%, var(--bg-panel));
+  color: var(--text);
+}
+
+.mode-banner.edit strong {
+  color: var(--lane-4);
+}
+
 .topbar {
   grid-column: 1 / -1;
   display: flex;
