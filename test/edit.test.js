@@ -117,7 +117,7 @@ test("drop removes a commit's changes and replays the rest", { skip: !mergeTreeW
     assert.deepEqual(subjects(fx), ["C: add g", "A: add f"]);
     assert.equal(fx.git("show", "main:f.txt"), "one\ntwo\nthree");
     assert.equal(fx.git("show", "main:g.txt"), "g");
-    assert.equal(readFileSync(path.join(fx.root, "f.txt"), "utf8"), "one\ntwo\nthree\n", "the checked-out working tree follows");
+    assert.equal(readFileSync(path.join(fx.root, "f.txt"), "utf8").replace(/\r\n/g, "\n"), "one\ntwo\nthree\n", "the checked-out working tree follows");
 
     await assert.rejects(planEdit(repo, { type: "drop", commit: fx.A }), /first commit/);
   } finally {
