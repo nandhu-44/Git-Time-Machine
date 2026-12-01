@@ -1886,6 +1886,10 @@ mark.del {
   cursor: pointer;
 }
 
+.travel-range:focus-visible {
+  outline: none;
+}
+
 .travel-range::-webkit-slider-thumb {
   appearance: none;
   width: 18px;
@@ -1896,12 +1900,20 @@ mark.del {
   box-shadow: var(--shadow);
 }
 
+.travel-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--accent-soft), var(--shadow);
+}
+
 .travel-range::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border-radius: 50%;
   background: var(--bg-panel);
   border: 3px solid var(--accent);
+}
+
+.travel-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
 .travel-ends {
