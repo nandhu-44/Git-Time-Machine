@@ -1,8 +1,9 @@
 // History view: virtualised commit list with graph + commit detail pane.
 
-import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, plural, empty, errorBox, loading, icons, storage, WORKTREE } from "./ui.js";
+import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, plural, empty, errorBox, loading, icons, storage, copyText, openContextMenu, WORKTREE } from "./ui.js";
 import { createLayout, layout, rowSvg, LANE_W } from "./graph.js";
 import { renderDetail } from "./detail.js";
+import { openEdit } from "./edit.js";
 
 const ROW_H = 34;
 const PAGE = 400;
@@ -265,6 +266,58 @@ export function createHistory(app) {
     }
     s.selected = i;
     app.navigate(`#/commit/${c.hash}`);
+  });
+
+  rows.addEventListener("contextmenu", (e) => {
+    const r = e.target.closest(".row");
+    if (!r) return;
+    const i = Number(r.dataset.i);
+    const c = s.commits[i];
+    if (!c) return;
+    s.selected = i;
+    paint(true);
+    const isHead = app.repo?.head && c.hash === app.repo.head;
+    openContextMenu(e, [
+      { label: "Open commit", icon: icons.file, onClick: () => app.navigate(`#/commit/${c.hash}`) },
+      "sep",
+      {
+        label: "Travel from here",
+        icon: icons.compare,
+        onClick: () => {
+          travel.picking = true;
+          renderHead();
+          pick("from", c);
+        },
+      },
+      {
+        label: "Travel to here",
+        icon: icons.compare,
+        onClick: () => {
+          travel.picking = true;
+          renderHead();
+          pick("to", c);
+        },
+      },
+      !isHead && app.repo?.head ? { label: "Compare to HEAD", icon: icons.history, onClick: () => app.navigate(`#/compare/${c.hash}..HEAD`) } : null,
+      "sep",
+      { label: `Copy SHA (${short(c.hash)})`, icon: icons.copy, onClick: () => copyText(c.hash, "Commit SHA copied") },
+      { label: "Copy subject", icon: icons.copy, onClick: () => copyText(c.subject, "Subject copied") },
+      app.repo?.edit ? "sep" : null,
+      app.repo?.edit
+        ? {
+            label: "Edit commit",
+            cls: "warn",
+            onClick: async () => {
+              try {
+                const full = (await api("commit", { rev: c.hash })).commit;
+                openEdit(app, full);
+              } catch {
+                openEdit(app, c);
+              }
+            },
+          }
+        : null,
+    ]);
   });
 
   head.addEventListener("click", (e) => {

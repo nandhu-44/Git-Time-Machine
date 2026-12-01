@@ -3007,7 +3007,73 @@ dialog.help .btn {
 }
 
 .btn-edit {
+  color: var(--lane-4);
+  background: color-mix(in srgb, var(--lane-4) 16%, var(--bg-panel));
   border-color: color-mix(in srgb, var(--lane-4) 55%, var(--border-strong));
+  font-weight: 600;
+}
+
+.btn-edit:hover {
+  background: color-mix(in srgb, var(--lane-4) 26%, var(--bg-panel));
+  border-color: var(--lane-4);
+}
+
+/* ------------------------------------------------------------------ context menu */
+
+.ctx-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 190px;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ctx-item:hover,
+.ctx-item:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+
+.ctx-item svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.ctx-item.warn {
+  color: var(--lane-4);
+  font-weight: 600;
+}
+
+.ctx-item.warn svg {
+  color: var(--lane-4);
+}
+
+.ctx-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
 }
 
 dialog.edit-dialog {

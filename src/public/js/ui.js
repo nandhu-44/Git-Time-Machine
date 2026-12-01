@@ -243,3 +243,86 @@ export const storage = {
     } catch {}
   },
 };
+
+// ------------------------------------------------------------------ context menu
+
+let activeMenu = null;
+
+export function closeContextMenu() {
+  if (!activeMenu) return;
+  activeMenu.cleanup();
+  activeMenu = null;
+}
+
+/**
+ * Show a floating context menu at the pointer location.
+ * items: Array<{ label, icon?, cls?, onClick } | "sep">
+ */
+export function openContextMenu(e, items) {
+  if (typeof document === "undefined") return;
+  const list = items.filter(Boolean);
+  if (!list.length) return;
+  e.preventDefault();
+  closeContextMenu();
+
+  const menu = document.createElement("div");
+  menu.className = "ctx-menu";
+  menu.setAttribute("role", "menu");
+  const handlers = [];
+  menu.innerHTML = String(
+    html`${list.map((item) => {
+      if (item === "sep") return raw('<div class="ctx-sep" role="separator"></div>');
+      const idx = handlers.push(item.onClick) - 1;
+      return html`<button type="button" class="ctx-item${item.cls ? ` ${item.cls}` : ""}" role="menuitem" data-idx="${idx}">${item.icon ? raw(item.icon) : ""}<span>${item.label}</span></button>`;
+    })}`,
+  );
+  document.body.append(menu);
+
+  const rect = menu.getBoundingClientRect();
+  const x = Math.max(8, Math.min(e.clientX, window.innerWidth - rect.width - 8));
+  const y = Math.max(8, Math.min(e.clientY, window.innerHeight - rect.height - 8));
+  menu.style.left = `${x}px`;
+  menu.style.top = `${y}px`;
+
+  const onDown = (ev) => {
+    if (!menu.contains(ev.target)) closeContextMenu();
+  };
+  const onKey = (ev) => {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      closeContextMenu();
+      return;
+    }
+    const btns = [...menu.querySelectorAll(".ctx-item")];
+    if (!btns.length) return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      const i = btns.indexOf(document.activeElement);
+      const next = ev.key === "ArrowDown" ? (i + 1) % btns.length : (i - 1 + btns.length) % btns.length;
+      btns[next].focus();
+    }
+  };
+  const onScroll = () => closeContextMenu();
+  menu.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-idx]");
+    if (!btn) return;
+    const fn = handlers[Number(btn.dataset.idx)];
+    closeContextMenu();
+    fn?.();
+  });
+
+  document.addEventListener("pointerdown", onDown, true);
+  document.addEventListener("keydown", onKey, true);
+  window.addEventListener("scroll", onScroll, true);
+  window.addEventListener("resize", onScroll);
+
+  activeMenu = {
+    cleanup() {
+      menu.remove();
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onScroll);
+    },
+  };
+}

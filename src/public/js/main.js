@@ -1,4 +1,4 @@
-import { api, html, raw, $, $$, icons, toast, storage, WORKTREE } from "./ui.js";
+import { api, html, raw, $, $$, icons, toast, storage, copyText, openContextMenu, WORKTREE } from "./ui.js";
 import { createHistory } from "./history.js";
 import { createCompare } from "./compare.js";
 import { createReflog } from "./reflog.js";
@@ -419,6 +419,27 @@ async function boot() {
     if (!$("#search").value && app.filter) app.setFilter(null);
   });
   $("#sidebar").addEventListener("click", onSidebarClick);
+  $("#sidebar").addEventListener("contextmenu", (e) => {
+    const item = e.target.closest("[data-ref]");
+    if (!item || !item.dataset.ref) return;
+    const ref = item.dataset.ref;
+    const base = app.repo.branch || "HEAD";
+    openContextMenu(e, [
+      { label: "View history", icon: icons.history, onClick: () => app.setRef(ref) },
+      ref !== base
+        ? {
+            label: `Compare with ${base}`,
+            icon: icons.compare,
+            onClick: () => {
+              closeSidebar();
+              app.navigate(`#/compare/${encodeURIComponent(base)}...${encodeURIComponent(ref)}`);
+            },
+          }
+        : null,
+      "sep",
+      { label: "Copy ref name", icon: icons.copy, onClick: () => copyText(ref, "Ref name copied") },
+    ]);
+  });
   $("#sidebar").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && e.target.matches("[data-ref]")) app.setRef(e.target.dataset.ref || null);
   });
