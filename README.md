@@ -132,6 +132,8 @@ Every commit gets an **Edit** button (and an *Edit commit* item when you right-c
 - **Drop** a commit and its changes
 - **Revert** a commit: adds a new commit that undoes it, without rewriting anything
 
+![Edit mode previewing a reword: later commits get new IDs, with a warning that they are already pushed](docs/img/edit.jpg)
+
 Edit mode is built to be hard to regret:
 
 - **Off by default.** Without `--edit`, git-tm stays read-only. It only works on a local address, never with `--host 0.0.0.0`.

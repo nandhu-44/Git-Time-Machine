@@ -197,6 +197,10 @@ git-tm --open</code></pre>
           <li><strong>Drop</strong>: remove a commit and its changes; later commits are re-applied without it.</li>
           <li><strong>Revert</strong>: add a new commit that undoes one. Nothing is rewritten, so it is safe on pushed commits.</li>
         </ul>
+        <figure>
+          <img src="img/edit.jpg" width="1920" height="1140" loading="lazy" alt="Edit mode previewing a reword: later commits get new IDs, with a warning that they are already pushed" />
+          <figcaption>Previewing a reword on a pushed branch: nothing changes until you confirm and press Apply.</figcaption>
+        </figure>
         <h3 id="edit-preview">Preview, then apply</h3>
         <p>Nothing changes until you press <strong>Apply</strong>. The preview shows the new timeline: which commits get new IDs, the file changes at the tip of the branch, and any branches or tags that will keep pointing at the old commits. If a drop or revert would conflict, you get the list of files and nothing changes.</p>
         <h3 id="edit-undo">Undo anything</h3>
