@@ -156,7 +156,15 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = 
       const body = await readJson(req);
       const entry = typeof body.token === "string" ? plans.get(body.token) : null;
       if (!entry || entry.expires < Date.now()) throw new GitError("This preview has expired. Preview the edit again.", 400);
-      const result = await applyEdit(repo, entry.plan, { allowPushed: body.allowPushed === true });
+      // A double click must not run the same edit twice (duplicate backups and log entries).
+      if (entry.busy) throw new GitError("This edit is already being applied.", 409);
+      entry.busy = true;
+      let result;
+      try {
+        result = await applyEdit(repo, entry.plan, { allowPushed: body.allowPushed === true });
+      } finally {
+        entry.busy = false; // a failed apply (for example, unconfirmed pushed commits) can be retried
+      }
       plans.delete(body.token);
       onEdit?.({ ...result, op: entry.plan.type, summary: entry.plan.summary, count: entry.plan.rewritten.length || entry.plan.added.length });
       return result;

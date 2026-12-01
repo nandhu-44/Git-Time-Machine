@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { openRepo, GitError } from "../src/git.js";
@@ -341,6 +341,66 @@ test("a detached HEAD needs an explicit branch, and unknown edits are rejected",
     assert.equal(fx.git("log", "-1", "--format=%s", "main~2"), "A renamed");
     assert.equal(fx.git("rev-parse", "HEAD"), fx.B, "the detached HEAD stays where it was");
     assert.ok(!existsSync(path.join(fx.root, ".git", "MERGE_HEAD")));
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test("the current worktree is recognised even when its path is spelled through a symlink", async (t) => {
+  const fx = makeRepo();
+  try {
+    const link = path.join(fx.dir, "repo-link");
+    try {
+      symlinkSync(fx.root, link, "dir");
+    } catch {
+      return t.skip("symlinks are not available here");
+    }
+    const repo = await openRepo(fx.root);
+    repo.root = link; // as on macOS, where /tmp and /private/tmp name the same folder
+    await applyEdit(repo, await planEdit(repo, { type: "reword", commit: fx.B, message: "B via symlink" }));
+    assert.equal(fx.git("log", "-1", "--format=%s", "main~1"), "B via symlink");
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test("listBackups reports the current tip and undo state per branch, newest first", async () => {
+  const fx = makeRepo();
+  try {
+    fx.git("branch", "feat", fx.C);
+    const repo = await openRepo(fx.root);
+    const e1 = await applyEdit(repo, await planEdit(repo, { type: "reword", commit: fx.B, message: "B one" }));
+    const e2 = await applyEdit(repo, await planEdit(repo, { type: "reword", branch: "feat", commit: fx.B, message: "B on feat" }));
+    const e3 = await applyEdit(repo, await planEdit(repo, { type: "reword", commit: "main~1", message: "B two" }));
+    fx.git("update-ref", "refs/heads/feat", fx.A); // feat moves on after its edit
+
+    const list = await listBackups(repo);
+    assert.deepEqual(list.map((b) => b.id), [e3.id, e2.id, e1.id]);
+    const mainTip = fx.git("rev-parse", "main");
+    assert.deepEqual(list.map((b) => [b.branch, b.current, b.canUndo]), [
+      ["main", mainTip, true],
+      ["feat", fx.A, false],
+      ["main", mainTip, false],
+    ]);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test("commits with an unreadable author line are never rewritten with someone else's name", async () => {
+  const fx = makeRepo();
+  try {
+    // Write a commit whose author header git-tm can't parse, on top of C.
+    const raw = fx.git("cat-file", "commit", fx.C).replace(/^author .*$/m, "author Broken Header");
+    const broken = execFileSync("git", ["hash-object", "-t", "commit", "--literally", "-w", "--stdin"], { cwd: fx.root, input: raw + "\n" }).toString().trim();
+    fx.git("branch", "odd", broken);
+    const repo = await openRepo(fx.root);
+
+    await assert.rejects(planEdit(repo, { type: "reword", branch: "odd", commit: broken, message: "x" }), (e) => e.status === 400 && /author line/.test(e.message));
+    await assert.rejects(planEdit(repo, { type: "author", branch: "odd", commit: broken, author: { name: "A", email: "a@x" } }), /author line/);
+    // Rewording an earlier commit would replay the broken one: refused too.
+    await assert.rejects(planEdit(repo, { type: "reword", branch: "odd", commit: fx.B, message: "x" }), /author line/);
+    assert.equal(fx.git("rev-parse", "odd"), broken);
   } finally {
     fx.cleanup();
   }

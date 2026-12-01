@@ -108,3 +108,21 @@ test("errors come back as JSON with a useful status", async () => {
   const badUndo = await post("/api/edit/undo", { id: "nope" });
   assert.equal(badUndo.status, 400);
 });
+
+test("the same preview applied twice at once moves the branch only once", async () => {
+  const before = git("rev-parse", "main");
+  const backupsBefore = git("for-each-ref", "--format=%(refname)", "refs/git-tm/backups/").split("\n").filter(Boolean).length;
+  const preview = await post("/api/edit/preview", { op: "reword", commit: "HEAD", message: "C: renamed once" });
+  const [a, b] = await Promise.all([post("/api/edit/apply", { token: preview.data.token }), post("/api/edit/apply", { token: preview.data.token })]);
+  const statuses = [a.status, b.status].sort();
+  assert.equal(statuses[0], 200);
+  assert.ok([400, 409].includes(statuses[1]), `second apply got ${statuses[1]}`);
+  // Overlapping requests must be stopped by the busy guard, before any backup work starts,
+  // rather than later by the branch compare-and-swap ("changed since this edit was previewed").
+  const second = a.status === 200 ? b : a;
+  if (second.status === 409) assert.match(second.data.error, /already being applied/);
+  assert.notEqual(git("rev-parse", "main"), before);
+  assert.equal(git("rev-parse", "main~1"), git("rev-parse", `${before}~1`), "only one commit was replaced");
+  const backupsAfter = git("for-each-ref", "--format=%(refname)", "refs/git-tm/backups/").split("\n").filter(Boolean).length;
+  assert.equal(backupsAfter, backupsBefore + 1, "exactly one backup");
+});

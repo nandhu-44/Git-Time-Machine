@@ -47,6 +47,35 @@ export async function openEdit(app, commit) {
   const dlg = dialogEl();
   const s = { step: "choose", op: null, branch: null, branches: [], fields: {}, preview: null, error: null, busy: false, confirmed: false };
 
+  // Attach handlers first, so even the error view below (with its Close button) works.
+  // They only call function declarations further down, which are hoisted.
+  dlg.onclick = (e) => {
+    if (e.target === dlg) return dlg.close(); // backdrop
+    const opBtn = e.target.closest("[data-op]");
+    if (opBtn && !opBtn.disabled) return startForm(opBtn.dataset.op);
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "close") dlg.close();
+    else if (act === "back") {
+      s.step = "choose";
+      drawChoose();
+    } else if (act === "back-form") {
+      s.step = "form";
+      drawForm();
+    } else if (act === "preview") preview();
+    else if (act === "apply") apply();
+  };
+  dlg.onchange = (e) => {
+    const k = e.target.dataset?.field;
+    if (k === "confirm") {
+      s.confirmed = e.target.checked;
+      const btn = $('[data-act="apply"]', dlg);
+      if (btn) btn.disabled = !s.confirmed;
+    } else if (k === "changeDate") {
+      readFields();
+      drawForm();
+    }
+  };
+
   dlg.innerHTML = String(loading("Checking branches"));
   if (!dlg.open) dlg.showModal();
   try {
@@ -247,33 +276,6 @@ export async function openEdit(app, commit) {
     }
   }
 
-  dlg.onclick = (e) => {
-    if (e.target === dlg) return dlg.close(); // backdrop
-    const opBtn = e.target.closest("[data-op]");
-    if (opBtn && !opBtn.disabled) return startForm(opBtn.dataset.op);
-    const act = e.target.closest("[data-act]")?.dataset.act;
-    if (act === "close") dlg.close();
-    else if (act === "back") {
-      s.step = "choose";
-      drawChoose();
-    } else if (act === "back-form") {
-      s.step = "form";
-      drawForm();
-    } else if (act === "preview") preview();
-    else if (act === "apply") apply();
-  };
-  dlg.onchange = (e) => {
-    const k = e.target.dataset?.field;
-    if (k === "confirm") {
-      s.confirmed = e.target.checked;
-      const btn = $('[data-act="apply"]', dlg);
-      if (btn) btn.disabled = !s.confirmed;
-    } else if (k === "changeDate") {
-      readFields();
-      drawForm();
-    }
-  };
-
   drawChoose();
 }
 
@@ -282,6 +284,8 @@ export async function undo(app, id, newBranch) {
   try {
     const res = await api("edit/undo", {}, { method: "POST", body: { id, newBranch } });
     await app.afterEdit();
+    // An open commit pane would otherwise keep showing the undone (now orphaned) commit.
+    if (location.hash.startsWith("#/commit/")) app.navigate(`#/commit/${res.newTip}`);
     toast(newBranch ? `Old timeline restored as ${res.branch}` : "Timeline restored", "success");
     return true;
   } catch (err) {

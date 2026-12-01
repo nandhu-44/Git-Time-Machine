@@ -14,6 +14,7 @@ import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { git, checkRev, GitError } from "./git.js";
+import { canonicalPath, samePath } from "./paths.js";
 
 export const EDIT_OPS = ["reword", "author", "squash", "drop", "revert"];
 
@@ -73,6 +74,10 @@ async function readCommit(repo, sha) {
   }
   c.subject = message.split("\n")[0] || "";
   return c;
+}
+
+function requireAuthor(c) {
+  if (!c.author) fail(`Commit ${c.hash.slice(0, 7)} has an author line git-tm can't read, so it can't be rewritten safely.`);
 }
 
 function parseIdent(s) {
@@ -156,10 +161,16 @@ async function branchTip(repo, branch) {
 async function checkedOutElsewhere(repo, branch) {
   const out = await tryRun(repo, ["worktree", "list", "--porcelain", "-z"]);
   if (!out) return false;
+  // Compare canonical paths: the same folder can be spelled differently (macOS /tmp vs
+  // /private/tmp, Windows c:\ vs C:\), and a mismatch would block edits on this worktree.
+  const root = await canonicalPath(repo.root);
   let wtPath = null;
   for (const line of out.split("\0")) {
-    if (line.startsWith("worktree ")) wtPath = path.resolve(line.slice(9));
-    else if (line === `branch refs/heads/${branch}` && wtPath && wtPath !== path.resolve(repo.root)) return wtPath;
+    if (line.startsWith("worktree ")) wtPath = line.slice(9);
+    else if (line === `branch refs/heads/${branch}` && wtPath) {
+      const other = await canonicalPath(wtPath);
+      if (!samePath(other, root)) return other;
+    }
   }
   return false;
 }
@@ -229,6 +240,10 @@ export async function planEdit(repo, op = {}) {
   if (descCommits.length && descCommits[0].parents[0] !== target) {
     fail(`That commit is on a branch that was merged into ${branch}. Edit that branch instead.`);
   }
+  // Every rewritten commit keeps its author. Without a readable author line, commit-tree would
+  // silently use the current user instead, so refuse. (A dropped commit isn't rewritten.)
+  if (type !== "drop") requireAuthor(tc);
+  for (const d of descCommits) requireAuthor(d);
 
   let start; // the first new commit, which replaces the target (or its parent, for squash)
   let replaced = [tc]; // old commits that the new start commit stands in for
@@ -255,6 +270,7 @@ export async function planEdit(repo, op = {}) {
     if (tc.parents.length > 1) fail("Merge commits can't be squashed.");
     const pc = await readCommit(repo, tc.parents[0]);
     if (pc.parents.length > 1) fail("Can't squash into a merge commit.");
+    requireAuthor(pc);
     const message = checkMessage(op.message || `${pc.message.replace(/\s+$/, "")}\n\n${tc.message}`);
     start = await commitTree(repo, { tree: tc.tree, parents: pc.parents, message, author: pc.author });
     replaced = [pc, tc];
@@ -417,10 +433,16 @@ export async function listBackups(repo) {
     const [name, oid] = line.split("\0");
     if (name) present.set(name.slice(BACKUP_PREFIX.length), oid);
   }
+  // One lookup per branch, not per log entry (the log holds up to MAX_LOG entries).
+  const tips = new Map();
+  const tipOf = async (branch) => {
+    if (!tips.has(branch)) tips.set(branch, await branchTip(repo, branch));
+    return tips.get(branch);
+  };
   const out = [];
   for (const e of (await readLog(repo)).reverse()) {
     if (present.get(e.id) !== e.oldTip) continue;
-    const current = await branchTip(repo, e.branch);
+    const current = await tipOf(e.branch);
     out.push({ ...e, current, canUndo: current === e.newTip });
   }
   return out;
