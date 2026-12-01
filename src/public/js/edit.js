@@ -316,22 +316,39 @@ export function mountBackups(container, app) {
       container.innerHTML = String(html`<div class="edit-backups-empty muted small">Edits you make in edit mode show up here, ready to undo.</div>`);
       return;
     }
+    const cleanSummary = (b) => {
+      const s = b.summary || b.op;
+      return b.op === "undo" ? s.replace(/^Undo:\s*/i, "") : s;
+    };
+    const opCls = (op) => (op === "undo" ? "undo" : op === "drop" ? "drop" : op === "revert" ? "revert" : "edit");
+
     container.innerHTML = String(html`
       <h2 class="edit-backups-title">Edits by git-tm</h2>
       <ul class="edit-backups-list">${backups.slice(0, 20).map((b) => html`<li>
         <div class="edit-backup-main">
-          <span class="edit-backup-op">${b.op}</span>
-          <span class="edit-backup-sum">${b.summary || b.op}</span>
-          <span class="muted small" title="${fullDate(b.time)}">${b.branch} · ${relTime(b.time)}</span>
+          <div class="edit-backup-top">
+            <span class="edit-backup-op op-${opCls(b.op)}">${b.op}</span>
+            <span class="edit-backup-sum">${cleanSummary(b)}</span>
+          </div>
+          <div class="edit-backup-meta muted small" title="${fullDate(b.time)}">
+            <span>${b.branch}</span>
+            <span>·</span>
+            <span>${relTime(b.time)}</span>
+            ${b.oldTip && b.newTip ? html`<span>·</span>
+              <a class="sha-link" href="#/commit/${b.oldTip}" title="Before: ${b.oldTip}">${b.oldTip.slice(0, 6)}</a>
+              <span>→</span>
+              <a class="sha-link" href="#/commit/${b.newTip}" title="After: ${b.newTip}">${b.newTip.slice(0, 6)}</a>` : ""}
+          </div>
         </div>
         <div class="edit-backup-actions">
           ${b.canUndo
-            ? html`<button class="btn btn-sm" data-undo="${b.id}">Undo</button>`
+            ? html`<button class="btn btn-sm" data-undo="${b.id}">${b.op === "undo" ? "Redo" : "Undo"}</button>`
             : restoring === b.id
               ? html`<form class="edit-restore" data-restore="${b.id}">
                   <input name="branch" value="restore/${b.branch}-${b.id.slice(-4)}" aria-label="New branch name" autocomplete="off" />
-                  <button class="btn btn-sm btn-primary">Create branch</button></form>`
-              : html`<span class="muted small">${b.branch} has moved on</span><button class="btn btn-sm" data-restore-open="${b.id}">Restore as branch…</button>`}
+                  <button class="btn btn-sm btn-primary">Create</button>
+                  <button type="button" class="btn btn-sm btn-ghost" data-restore-cancel>Cancel</button></form>`
+              : html`<button class="btn btn-sm btn-ghost" data-restore-open="${b.id}" title="${b.branch} has moved on — restore the old tip as a new branch">Restore as branch…</button>`}
         </div></li>`)}</ul>`);
   }
 
@@ -347,6 +364,11 @@ export function mountBackups(container, app) {
       restoring = open.dataset.restoreOpen;
       await render();
       $(".edit-restore input", container)?.select();
+      return;
+    }
+    if (e.target.closest("[data-restore-cancel]")) {
+      restoring = null;
+      await render();
     }
   };
   container.onsubmit = async (e) => {
