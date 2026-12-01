@@ -178,18 +178,33 @@ export const icons = {
 
 // ------------------------------------------------------------------ toasts
 
-export function toast(message, type = "info", ms = 3500) {
+/** Show a toast. `action` ({ label, onClick }) adds a button, for example Undo. */
+export function toast(message, type = "info", ms = 3500, action = null) {
   const box = document.getElementById("toasts");
   const el = document.createElement("div");
   el.className = `toast toast-${type}`;
   el.setAttribute("role", type === "error" ? "alert" : "status");
-  el.textContent = message;
-  box.append(el);
-  requestAnimationFrame(() => el.classList.add("in"));
-  setTimeout(() => {
+  const text = document.createElement("span");
+  text.textContent = message;
+  el.append(text);
+  const close = () => {
     el.classList.remove("in");
     setTimeout(() => el.remove(), 250);
-  }, ms);
+  };
+  if (action) {
+    el.classList.add("has-action");
+    const btn = document.createElement("button");
+    btn.className = "btn btn-sm";
+    btn.textContent = action.label;
+    btn.addEventListener("click", () => {
+      close();
+      action.onClick();
+    });
+    el.append(btn);
+  }
+  box.append(el);
+  requestAnimationFrame(() => el.classList.add("in"));
+  setTimeout(close, ms);
 }
 
 export async function copyText(text, label = "Copied") {

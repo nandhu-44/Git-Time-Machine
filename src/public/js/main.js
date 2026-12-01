@@ -36,6 +36,21 @@ const app = {
     renderRepo();
     renderSidebar();
   },
+
+  /** After git-tm itself changed history: refresh every view without the "changed on disk" banner. */
+  async afterEdit() {
+    await app.reloadRepo();
+    try {
+      fingerprint = (await api("state")).fingerprint;
+    } catch {
+      /* the next poll catches up */
+    }
+    $("#banner").hidden = true;
+    app.views.history.reload();
+    app.views.reflog.invalidate();
+    app.views.insights.invalidate();
+    if (app.current === "reflog") app.views.reflog.load();
+  },
 };
 
 // ------------------------------------------------------------------ search
@@ -92,7 +107,8 @@ function renderRepo() {
   const r = app.repo;
   const where = r.branch ?? (r.head ? `detached at ${r.head.slice(0, 7)}` : "no commits yet");
   $("#repo").innerHTML = String(html`<span class="repo-name" title="${r.root}">${r.name}</span>
-    <span class="repo-branch" title="Current branch">${raw(icons.branch)}${where}</span>`);
+    <span class="repo-branch" title="Current branch">${raw(icons.branch)}${where}</span>
+    ${r.edit ? html`<span class="edit-badge" title="Started with --edit: history can be changed. Every edit is backed up and can be undone.">Edit mode</span>` : ""}`);
   document.title = `${r.name} · Git Time Machine`;
 }
 

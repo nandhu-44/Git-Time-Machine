@@ -115,9 +115,12 @@ async function main() {
 
   // In edit mode, log every change to the terminal as an audit trail.
   const onEdit = (e) => {
-    const what = e.op === "undo" ? "undid an edit" : e.op === "restore" ? `restored the old timeline as ${e.branch}` : e.summary || e.op;
+    const what =
+      e.op === "undo" ? `undid an edit on ${e.branch}.`
+      : e.op === "restore" ? `restored the old timeline as ${e.branch}.`
+      : e.summary || `${e.op} on ${e.branch}.`;
     const backup = e.id ? c.dim(` (backup ${e.id})`) : "";
-    console.log(`  ${c.yellow("edit")}  ${what}${e.op === "restore" ? "" : c.dim(` on ${e.branch}`)}${backup}`);
+    console.log(`  ${c.yellow("edit")}  ${what}${backup}`);
   };
   const server = createServer(repo, { avatars: !values["no-avatars"], host: values.host, edit: values.edit, onEdit });
   let actual;

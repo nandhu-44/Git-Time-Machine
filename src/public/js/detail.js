@@ -3,6 +3,7 @@
 import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, bytes, plural, icons, copyText, loading, errorBox, empty, WORKTREE } from "./ui.js";
 import { mountChanges } from "./diff.js";
 import { detectLanguage, highlightLine } from "./highlight.js";
+import { openEdit } from "./edit.js";
 
 const enc = (p) => p.split("/").map(encodeURIComponent).join("/");
 
@@ -70,6 +71,7 @@ export function renderDetail(pane, app, hash, initial = {}) {
             <button class="btn btn-sm" data-act="travel" data-which="to" title="Pick this as the destination of a time travel">Travel to here</button>`}
           ${!isWt && app.repo.head && c.hash !== app.repo.head ? html`<a class="btn btn-sm btn-ghost" href="#/compare/${c.hash}..HEAD" title="From this commit to where you are now">To HEAD</a>` : ""}
           ${!isWt && app.repo.changes ? html`<a class="btn btn-sm btn-ghost" href="#/compare/${c.hash}..${WORKTREE}" title="From this commit to your uncommitted working tree">To working tree</a>` : ""}
+          ${!isWt && app.repo.edit ? html`<button class="btn btn-sm btn-edit" data-act="edit" title="Reword, change author, squash, drop or revert this commit">Edit…</button>` : ""}
         </div>
       </div>
       <div class="detail-tabs" role="tablist">
@@ -222,6 +224,8 @@ export function renderDetail(pane, app, hash, initial = {}) {
     switch (t.dataset.act) {
       case "travel":
         return app.views.history.travelPick(t.dataset.which, commit);
+      case "edit":
+        return openEdit(app, commit);
       case "copy":
         return copyText(commit.hash, "Commit id copied");
       case "blame":

@@ -1173,6 +1173,12 @@ select,
   background: var(--accent-strong);
 }
 
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .btn-ghost[aria-pressed="true"] {
   background: var(--accent-soft);
   border-color: transparent;
@@ -2916,5 +2922,358 @@ dialog.help .btn {
   * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ edit mode */
+
+.edit-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--lane-4) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lane-4) 14%, transparent);
+  color: color-mix(in srgb, var(--lane-4) 70%, var(--text));
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.btn-edit {
+  border-color: color-mix(in srgb, var(--lane-4) 55%, var(--border-strong));
+}
+
+dialog.edit-dialog {
+  width: min(600px, calc(100vw - 24px));
+  max-height: min(86vh, 760px);
+  overflow: auto;
+  padding: 20px 22px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+dialog.edit-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.edit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.edit-head h2 {
+  margin: 0 6px 0 0;
+  font-size: 16px;
+}
+
+.edit-subject {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.edit-ops {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.edit-op {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-elev);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.edit-op span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.edit-op:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.edit-op:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.edit-form p {
+  margin: 0 0 10px;
+  color: var(--text-2);
+}
+
+.edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.edit-field input,
+.edit-field textarea,
+.edit-field select {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font: 13px var(--font);
+}
+
+.edit-field textarea {
+  font-family: var(--mono);
+  resize: vertical;
+}
+
+.edit-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 12px;
+  font-size: 13px;
+}
+
+.edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.edit-summary {
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+.edit-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 210px;
+  overflow: auto;
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.edit-timeline li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.edit-timeline .old {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.edit-timeline .new {
+  color: var(--add);
+}
+
+.edit-timeline .dropped .new {
+  color: var(--del);
+}
+
+.edit-timeline .added .old {
+  text-decoration: none;
+}
+
+.edit-timeline .arrow {
+  color: var(--muted);
+}
+
+.edit-timeline .subj {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-sub {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.edit-files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+}
+
+.edit-files div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.edit-files code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-files .add {
+  color: var(--add);
+}
+
+.edit-files .del {
+  color: var(--del);
+}
+
+.edit-warn {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--lane-4);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--lane-4) 10%, transparent);
+  font-size: 13px;
+}
+
+.edit-danger {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--del) 45%, transparent);
+  border-radius: 8px;
+  background: var(--del-bg);
+  font-size: 13px;
+}
+
+.edit-danger strong {
+  color: var(--del);
+}
+
+.edit-danger p {
+  margin: 6px 0 8px;
+}
+
+.edit-backups {
+  margin: 0 0 16px;
+}
+
+.edit-backups-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.edit-backups-empty {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+}
+
+.edit-backups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edit-backups-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+}
+
+.edit-backup-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.edit-backup-op {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 600 11px var(--mono);
+  text-transform: uppercase;
+}
+
+.edit-backup-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.edit-restore {
+  display: flex;
+  gap: 6px;
+}
+
+.edit-restore input {
+  width: 210px;
+  max-width: 50vw;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font: 12.5px var(--mono);
+}
+
+.toast.has-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+@media (max-width: 560px) {
+  .edit-badge {
+    height: 20px;
+    padding: 0 6px;
+    font-size: 10.5px;
+  }
+
+  dialog.edit-dialog {
+    padding: 16px;
   }
 }
