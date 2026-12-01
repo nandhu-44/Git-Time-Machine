@@ -264,7 +264,10 @@ export async function planEdit(repo, op = {}) {
       date = `${secs} ${tc.author.tz}`;
     }
     start = await commitTree(repo, { tree: tc.tree, parents: tc.parents, message: tc.message, author: { name, email, date } });
-    plan.summary = `Change the author of "${tc.subject}" on ${branch} to ${name} <${email}>.`;
+    const sameAuthor = name === tc.author.name && email === tc.author.email;
+    plan.summary = sameAuthor
+      ? `Change the date of "${tc.subject}" on ${branch}.`
+      : `Change the author of "${tc.subject}" on ${branch} to ${name} <${email}>.`;
   } else if (type === "squash") {
     if (tc.parents.length === 0) fail("The first commit has no parent to squash into.");
     if (tc.parents.length > 1) fail("Merge commits can't be squashed.");

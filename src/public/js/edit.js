@@ -7,6 +7,7 @@ import { api, html, $, short, toast, relTime, fullDate, errorBox, loading } from
 const OPS = {
   reword: { label: "Reword", desc: "Change the commit message." },
   author: { label: "Change author", desc: "Change who wrote it, or when." },
+  date: { label: "Change date", desc: "Change when this commit was authored." },
   squash: { label: "Squash into parent", desc: "Fold this commit into the one before it." },
   drop: { label: "Drop", desc: "Remove this commit and its changes." },
   revert: { label: "Revert", desc: "Add a new commit that undoes this one. Nothing is rewritten." },
@@ -125,6 +126,8 @@ export async function openEdit(app, commit) {
         <label class="edit-field"><span>Email</span><input data-field="email" value="${f.email ?? ""}" autocomplete="off" /></label>
         <label class="edit-check"><input type="checkbox" data-field="changeDate" ${f.changeDate ? "checked" : ""} /> Change the date too</label>
         ${f.changeDate ? html`<label class="edit-field"><span>Date</span><input type="datetime-local" data-field="date" value="${f.date ?? ""}" step="1" /></label>` : ""}`;
+    } else if (s.op === "date") {
+      body = html`<label class="edit-field"><span>Author date</span><input type="datetime-local" data-field="date" value="${f.date ?? ""}" step="1" /></label>`;
     } else if (s.op === "drop") {
       body = html`<p>This removes <strong>${commit.subject}</strong> and its changes from the branch. Later commits are kept and re-applied without it.</p>`;
     } else if (s.op === "revert") {
@@ -189,10 +192,10 @@ export async function openEdit(app, commit) {
     s.error = null;
     s.fields = {};
     if (op === "reword") s.fields.message = commit.body ? `${commit.subject}\n\n${commit.body}` : commit.subject;
-    if (op === "author") {
+    if (op === "author" || op === "date") {
       const d = new Date(commit.date * 1000);
       const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
-      s.fields = { name: commit.author, email: commit.email, changeDate: false, date: local };
+      s.fields = { name: commit.author, email: commit.email, changeDate: op === "date", date: local };
     }
     if (op === "squash") {
       try {
@@ -219,17 +222,20 @@ export async function openEdit(app, commit) {
   async function preview() {
     readFields();
     const f = s.fields;
-    const body = { op: s.op, commit: commit.hash, branch: s.branch };
+    const body = { op: s.op === "date" ? "author" : s.op, commit: commit.hash, branch: s.branch };
     if (s.op === "reword" || s.op === "squash") body.message = f.message;
-    if (s.op === "author") {
+    if (s.op === "author" || s.op === "date") {
       body.author = { name: f.name, email: f.email };
-      if (f.changeDate && f.date) {
+      if ((s.op === "date" || f.changeDate) && f.date) {
         const t = new Date(f.date).getTime();
         if (Number.isNaN(t)) {
           s.error = new Error("That date isn't valid");
           return drawForm();
         }
         body.author.date = Math.floor(t / 1000);
+      } else if (s.op === "date") {
+        s.error = new Error("Pick a date");
+        return drawForm();
       }
     }
     s.busy = true;
