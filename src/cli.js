@@ -208,8 +208,21 @@ async function main() {
 
   const shownHost = ["127.0.0.1", "::1", "0.0.0.0", "::"].includes(values.host) ? "localhost" : values.host;
   const url = `http://${shownHost}:${actual}`;
-  const info = await repo.info().catch(() => ({}));
+  const [info, remotesOut] = await Promise.all([
+    repo.info().catch(() => ({})),
+    repo.run(["remote", "-v"]).catch(() => ""),
+  ]);
   const where = info.branch ?? (info.head ? info.head.slice(0, 7) : "no commits yet");
+  const remotes = [];
+  const seenRemotes = new Set();
+  for (const line of remotesOut.split("\n")) {
+    const m = line.match(/^(\S+)\t(\S+)\s+\((fetch|push)\)$/);
+    if (!m || seenRemotes.has(m[1])) continue;
+    seenRemotes.add(m[1]);
+    // Never leak embedded credentials from remote URLs to the terminal.
+    const cleanUrl = m[2].replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]+@/i, "$1");
+    remotes.push([m[1], cleanUrl]);
+  }
 
   const reload = async () => {
     if (reloading || stopping) return;
@@ -238,10 +251,17 @@ async function main() {
   console.log();
   console.log(`  ${c.accent(c.bold("git-tm"))} ${c.dim(`v${pkg.version}`)}`);
   console.log();
-  console.log(`  ${c.dim("repo")}  ${tildify(repo.root)} ${c.dim(`(${where})`)}`);
-  console.log(`  ${c.dim("url ")}  ${c.cyan(url)}`);
+  console.log(`  ${c.dim("repo  ")}  ${tildify(repo.root)} ${c.dim(`(${where})`)}`);
+  if (remotes.length) {
+    const padName = Math.max(...remotes.map(([n]) => n.length));
+    remotes.forEach(([name, rUrl], i) => {
+      const label = i === 0 ? c.dim(remotes.length > 1 ? "remote" : "remote") : "      ";
+      console.log(`  ${label}  ${name.padEnd(padName)}  ${c.dim(rUrl)}`);
+    });
+  }
+  console.log(`  ${c.dim("url   ")}  ${c.cyan(url)}`);
   if (actual !== port && port !== 0) console.log(`  ${c.dim(`port ${port} was busy, using ${actual}`)}`);
-  if (values.edit) console.log(`  ${c.yellow("edit")}  on: history can be changed. Every edit is backed up and can be undone. Mind the timeline.`);
+  if (values.edit) console.log(`  ${c.yellow("edit  ")}  on: history can be changed. Every edit is backed up and can be undone. Mind the timeline.`);
   console.log();
 
   if (values.open) openBrowser(url);

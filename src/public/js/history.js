@@ -376,6 +376,13 @@ export function createHistory(app) {
       else app.navigate(`#/commit/${s.commits[s.selected].hash}`);
     } else if (e.key === "t") {
       setPicking(!travel.picking);
+    } else if (e.key === "e" && app.repo?.edit) {
+      const target = (openHash && openHash !== WORKTREE && s.commits.find((c) => c.hash === openHash)) || (s.selected >= 0 ? s.commits[s.selected] : null);
+      if (!target || target.hash === WORKTREE || target.worktree) return;
+      e.preventDefault();
+      api("commit", { rev: target.hash })
+        .then((res) => openEdit(app, res.commit))
+        .catch((err) => toast(`Could not load the commit: ${err.message}`, "error"));
     }
   }
 

@@ -126,3 +126,30 @@ test("--edit is listed in help and refused on a non-loopback host", async () => 
   assert.equal(code, 1);
   assert.match(stderr, /--edit only works on 127\.0\.0\.1/);
 });
+
+test("startup banner prints all configured remotes and strips embedded credentials", async (t) => {
+  const fx = makeFixture();
+  let child;
+  t.after(() => {
+    if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+  });
+  try {
+    const { git } = await import("../src/git.js");
+    await git(fx.repo, ["remote", "add", "origin", "https://user:secret-token@github.com/example/repo.git"]);
+    await git(fx.repo, ["remote", "add", "upstream", "git@github.com:upstream/repo.git"]);
+
+    const started = start(["-p", "0", fx.repo], root);
+    child = started.child;
+    await waitFor(child, started.output, /Press Ctrl\+C to stop/);
+
+    assert.match(started.output.stdout, /remote\s+origin\s+https:\/\/github\.com\/example\/repo\.git/);
+    assert.match(started.output.stdout, /upstream\s+git@github\.com:upstream\/repo\.git/);
+    assert.doesNotMatch(started.output.stdout, /secret-token/);
+
+    const stopped = new Promise((resolve) => child.once("close", (code) => resolve(code)));
+    child.kill("SIGTERM");
+    await stopped;
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true });
+  }
+});

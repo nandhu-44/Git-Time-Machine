@@ -50,6 +50,7 @@ const app = {
     app.views.reflog.invalidate();
     app.views.insights.invalidate();
     if (app.current === "reflog") app.views.reflog.load();
+    else if (app.current === "compare") route();
   },
 };
 
