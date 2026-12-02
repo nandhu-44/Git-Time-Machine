@@ -1,0 +1,8 @@
+# The VSIX is built from a staging folder by build-vsix.mjs; keep anything that slips in small.
+build-vsix.mjs
+**/*.vsix
+**/*.map
+test/**
+src/cli.js
+src/listen-again.js
+src/types/**

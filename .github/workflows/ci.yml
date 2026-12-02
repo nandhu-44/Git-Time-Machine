@@ -28,3 +28,18 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+
+  vsix:
+    name: VS Code extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node vscode/build-vsix.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: git-tm-*.vsix
+          if-no-files-found: error

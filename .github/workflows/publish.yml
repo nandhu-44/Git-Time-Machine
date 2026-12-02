@@ -6,11 +6,13 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
@@ -33,10 +35,66 @@ jobs:
 
       - run: npm publish --access public
 
+  vsix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - run: node vscode/build-vsix.mjs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: git-tm-*.vsix
+          if-no-files-found: error
+
+  # The two extension stores trust this workflow file (publish.yml) through OIDC, so these steps must
+  # stay here rather than in a reusable workflow. No tokens: an OVSX_PAT or VSCE_PAT would override OIDC.
+  marketplace:
+    needs: [publish, vsix]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Publish to the Visual Studio Marketplace
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath git-tm-*.vsix
+
+  openvsx:
+    needs: [publish, vsix]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Publish to Open VSX
+        run: npx --yes ovsx@1.4.0 publish git-tm-*.vsix --trusted-publishing --skip-duplicate
+
   release:
-    needs: publish
+    needs: [publish, vsix]
     permissions:
       contents: write
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ github.ref_name }}
+      attach_vsix: true

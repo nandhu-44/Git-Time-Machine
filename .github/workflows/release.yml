@@ -6,6 +6,10 @@ on:
       tag:
         type: string
         required: true
+      attach_vsix:
+        description: Attach the VS Code extension built earlier in the same run (artifact "vsix")
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       tag:
@@ -42,3 +46,16 @@ jobs:
           else
             gh release create "$TAG" --title "$title" --generate-notes --verify-tag
           fi
+
+      - name: Download the VS Code extension
+        if: inputs.attach_vsix
+        uses: actions/download-artifact@v8
+        with:
+          name: vsix
+
+      - name: Attach the VS Code extension
+        if: inputs.attach_vsix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" git-tm-*.vsix --clobber
