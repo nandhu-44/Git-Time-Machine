@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { renderWebviewHtml, fileHistoryQuery, isRequest } = require("../vscode/webview-html.cjs");
+const { renderWebviewHtml, fileHistoryQuery, isRequest, isEditModeEnabled } = require("../vscode/webview-html.cjs");
 
 const index = readFileSync(new URL("../src/public/index.html", import.meta.url), "utf8");
 const opts = {
@@ -74,4 +74,16 @@ test("only well-formed API requests from the page are accepted", () => {
   ]) {
     assert.equal(isRequest(bad), false, JSON.stringify(bad));
   }
+});
+
+test("edit mode honours user and remote machine settings, never workspace settings", () => {
+  assert.equal(isEditModeEnabled(undefined), false);
+  assert.equal(isEditModeEnabled({}), false);
+  assert.equal(isEditModeEnabled({ globalValue: true }), true);
+  assert.equal(isEditModeEnabled({ globalRemoteValue: true }), true);
+  assert.equal(isEditModeEnabled({ globalValue: true, globalRemoteValue: false }), false);
+  assert.equal(isEditModeEnabled({ globalValue: false, globalRemoteValue: true }), true);
+  assert.equal(isEditModeEnabled({ workspaceValue: true }), false);
+  assert.equal(isEditModeEnabled({ workspaceFolderValue: true }), false);
+  assert.equal(isEditModeEnabled({ globalValue: false, workspaceValue: true, workspaceFolderValue: true }), false);
 });

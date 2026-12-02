@@ -68,4 +68,12 @@ function isRequest(msg) {
   );
 }
 
-module.exports = { renderWebviewHtml, fileHistoryQuery, isRequest };
+/**
+ * Edit mode comes from user or remote machine settings only; a workspace's .vscode/settings.json
+ * must never be able to turn it on. Remote machine settings override local user settings when set.
+ */
+function isEditModeEnabled(inspected) {
+  return (inspected?.globalRemoteValue ?? inspected?.globalValue) === true;
+}
+
+module.exports = { renderWebviewHtml, fileHistoryQuery, isRequest, isEditModeEnabled };

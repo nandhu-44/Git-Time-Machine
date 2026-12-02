@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { pathToFileURL } = require("node:url");
-const { renderWebviewHtml, fileHistoryQuery, isRequest } = require("./webview-html.cjs");
+const { renderWebviewHtml, fileHistoryQuery, isRequest, isEditModeEnabled } = require("./webview-html.cjs");
 
 // In the packaged extension src/ sits next to this file; in this repository it is one level up.
 const SRC_DIR = fs.existsSync(path.join(__dirname, "src", "index.js")) ? path.join(__dirname, "src") : path.join(__dirname, "..", "src");
@@ -25,8 +25,7 @@ function settings() {
   const c = vscode.workspace.getConfiguration("gitTm");
   // Edit mode comes from user (or remote machine) settings only: a cloned repository's
   // .vscode/settings.json must never be able to turn it on.
-  const e = c.inspect("enableEditMode");
-  return { edit: e?.globalValue === true, avatars: c.get("avatars", true) !== false };
+  return { edit: isEditModeEnabled(c.inspect("enableEditMode")), avatars: c.get("avatars", true) !== false };
 }
 
 async function makeHandler(repo) {
