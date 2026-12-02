@@ -2,6 +2,12 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## v2.1.1: VS Code Marketplace listing
+
+_Released 2026-12-02_
+
+- Updated the VS Code extension display name to **Git Time Machine — Git Graph & History** and refined its Marketplace description and keywords.
+
 ## v2.1.0: VS Code extension
 
 _Released 2026-12-02_

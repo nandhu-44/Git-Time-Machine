@@ -1,7 +1,7 @@
 {
   "name": "git-tm",
-  "displayName": "Git Time Machine",
-  "description": "Explore Git history inside VS Code: commit graph, diffs, blame, reflog recovery, insights and time travel between any two commits, with opt-in safe history editing.",
+  "displayName": "Git Time Machine — Git Graph & History",
+  "description": "Interactive Git commit graph, syntax-highlighted diffs, blame, reflog recovery, insights, time travel, and opt-in safe history editing.",
   "version": "0.0.0",
   "publisher": "nandhu-44",
   "license": "MIT",
@@ -24,8 +24,9 @@
   ],
   "keywords": [
     "git",
-    "history",
+    "git-tm",
     "git graph",
+    "git history",
     "blame",
     "reflog",
     "time travel",
