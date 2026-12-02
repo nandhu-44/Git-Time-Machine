@@ -14,20 +14,27 @@
       pending.delete(msg.id);
     } else if (msg.type === "query") {
       window.dispatchEvent(new CustomEvent("gtm-query", { detail: String(msg.query ?? "") }));
+    } else if (msg.type === "navigate") {
+      window.dispatchEvent(new CustomEvent("gtm-navigate", { detail: String(msg.hash ?? "") }));
     } else if (msg.type === "refresh") {
       window.dispatchEvent(new Event("gtm-refresh"));
     }
   });
 
-  const meta = document.querySelector('meta[name="git-tm-initial-query"]');
+  const queryMeta = document.querySelector('meta[name="git-tm-initial-query"]');
+  const hashMeta = document.querySelector('meta[name="git-tm-initial-hash"]');
   window.gitTmBridge = {
-    initialQuery: meta ? meta.getAttribute("content") : "",
+    initialQuery: queryMeta ? queryMeta.getAttribute("content") : "",
+    initialHash: hashMeta ? hashMeta.getAttribute("content") : "",
     request({ method, path, query, body }) {
       const id = nextId++;
       return new Promise((resolve) => {
         pending.set(id, resolve);
         vscode.postMessage({ type: "request", id, method, path, query, body });
       });
+    },
+    openFile(path, line) {
+      vscode.postMessage({ type: "openFile", path, ...(Number.isInteger(line) ? { line } : {}) });
     },
   };
 

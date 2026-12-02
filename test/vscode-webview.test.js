@@ -4,7 +4,16 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { renderWebviewHtml, fileHistoryQuery, isRequest, isEditModeEnabled } = require("../vscode/webview-html.cjs");
+const {
+  renderWebviewHtml,
+  fileHistoryQuery,
+  isRequest,
+  isOpenFileMessage,
+  resolveRepoFile,
+  isEditModeEnabled,
+  parsePorcelainBlameLine,
+  formatInlineBlame,
+} = require("../vscode/webview-html.cjs");
 
 const index = readFileSync(new URL("../src/public/index.html", import.meta.url), "utf8");
 const opts = {
@@ -13,6 +22,7 @@ const opts = {
   assetBase: "https://file+.vscode-resource.vscode-cdn.net/ext/src/public/",
   bridgeSrc: "https://file+.vscode-resource.vscode-cdn.net/ext/webview-bridge.js",
   initialQuery: 'path:"docs/a b.md"',
+  initialHash: "#/compare",
 };
 
 test("every root-relative asset URL points at the webview resource root", () => {
@@ -44,6 +54,7 @@ test("every script carries the nonce, and the bridge loads before the app", () =
   assert.ok(out.indexOf("webview-bridge.js") < out.indexOf("js/main.js"));
   assert.ok(out.indexOf("Content-Security-Policy") < out.indexOf("<script"), "policy before any script");
   assert.ok(out.includes('content="path:&quot;docs/a b.md&quot;"'), "initial query is escaped into a meta tag");
+  assert.ok(out.includes('name="git-tm-initial-hash" content="#/compare"'), "initial hash is embedded in a meta tag");
 });
 
 test("a weak or missing nonce is refused", () => {
@@ -74,6 +85,58 @@ test("only well-formed API requests from the page are accepted", () => {
   ]) {
     assert.equal(isRequest(bad), false, JSON.stringify(bad));
   }
+});
+
+test("openFile messages and repo file resolution reject path traversal", () => {
+  assert.equal(isOpenFileMessage({ type: "openFile", path: "src/index.js" }), true);
+  assert.equal(isOpenFileMessage({ type: "openFile", path: "src/index.js", line: 12 }), true);
+  for (const bad of [
+    null,
+    { type: "request", path: "src/index.js" },
+    { type: "openFile", path: "" },
+    { type: "openFile", path: "src/a\0b" },
+    { type: "openFile", path: "src/index.js", line: 0 },
+    { type: "openFile", path: "src/index.js", line: "12" },
+  ]) {
+    assert.equal(isOpenFileMessage(bad), false, JSON.stringify(bad));
+  }
+  assert.ok(resolveRepoFile("/tmp/repo", "src/index.js")?.endsWith("src/index.js") || resolveRepoFile("/tmp/repo", "src/index.js")?.endsWith("src\\index.js"));
+  assert.equal(resolveRepoFile("/tmp/repo", "../secret.txt"), null);
+  assert.equal(resolveRepoFile("/tmp/repo", "/etc/passwd"), null);
+  assert.equal(resolveRepoFile("/tmp/repo", "."), null);
+});
+
+test("parsePorcelainBlameLine and formatInlineBlame handle committed and uncommitted lines", () => {
+  const committed = [
+    "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2 10 10 1",
+    "author Ada Lovelace",
+    "author-mail <ada@example.com>",
+    "author-time 1700000000",
+    "author-tz +0000",
+    "summary Add time travel view",
+    "filename src/index.js",
+    "\texport const x = 1;",
+  ].join("\n");
+  const info = parsePorcelainBlameLine(committed);
+  assert.deepEqual(info, {
+    hash: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+    author: "Ada Lovelace",
+    time: 1700000000,
+    summary: "Add time travel view",
+    uncommitted: false,
+  });
+  assert.equal(formatInlineBlame(info, 1700000000 + 3 * 86400), "Ada Lovelace, 3d ago · Add time travel view");
+
+  const uncommitted = [
+    "0000000000000000000000000000000000000000 5 5 1",
+    "author Not Committed Yet",
+    "summary Version of src/index.js from working tree",
+    "\tconst y = 2;",
+  ].join("\n");
+  const u = parsePorcelainBlameLine(uncommitted);
+  assert.equal(u.uncommitted, true);
+  assert.equal(formatInlineBlame(u), "You, uncommitted");
+  assert.equal(parsePorcelainBlameLine("not blame output"), null);
 });
 
 test("edit mode honours user settings (merged with remote machine settings), never workspace settings", () => {

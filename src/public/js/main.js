@@ -492,14 +492,19 @@ async function boot() {
   poll();
   document.addEventListener("visibilitychange", poll);
 
-  // VS Code extension: open filtered (File History), retarget an open panel, or pick up changed settings.
+  // VS Code extension: open filtered (File History), jump to a view/commit, retarget an open panel, or pick up changed settings.
   const applyQuery = (q) => {
     if (typeof q !== "string") return;
     $("#search").value = q;
     app.setFilter(q.trim() ? parseQuery(q) : null);
   };
+  const applyHash = (h) => {
+    if (typeof h === "string" && h.startsWith("#/")) app.navigate(h);
+  };
   if (globalThis.gitTmBridge?.initialQuery) applyQuery(globalThis.gitTmBridge.initialQuery);
+  if (globalThis.gitTmBridge?.initialHash) applyHash(globalThis.gitTmBridge.initialHash);
   window.addEventListener("gtm-query", (e) => applyQuery(e.detail));
+  window.addEventListener("gtm-navigate", (e) => applyHash(e.detail));
   window.addEventListener("gtm-refresh", async () => {
     try {
       clearAvatars(); // refilled by the next responses if avatars are still on

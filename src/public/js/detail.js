@@ -178,6 +178,7 @@ export function renderDetail(pane, app, hash, initial = {}) {
         <span class="muted small">${blob.binary ? "binary" : plural(lines.length, "line")} · ${bytes(entry.size)}</span>
         <span class="spacer"></span>
         ${blob.binary ? "" : html`<button class="btn btn-sm ${blame ? "btn-primary" : ""}" data-act="blame" aria-pressed="${Boolean(blame)}">Blame</button>`}
+        ${globalThis.gitTmBridge?.openFile ? html`<button class="btn btn-sm" data-act="open-editor" title="Open current file in VS Code">${raw(icons.external)} Open in Editor</button>` : ""}
         <button class="btn btn-sm" data-act="file-history">${raw(icons.history)} History</button>
         ${blob.binary ? "" : html`<button class="btn btn-sm" data-act="copy-file">${raw(icons.copy)} Copy</button>`}
       </div>
@@ -231,6 +232,8 @@ export function renderDetail(pane, app, hash, initial = {}) {
       case "blame":
         opts.blame = !opts.blame;
         return drawBody();
+      case "open-editor":
+        return globalThis.gitTmBridge?.openFile(opts.path);
       case "file-history":
         return app.setFilter({ path: opts.path, follow: true });
       case "copy-file":

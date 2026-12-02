@@ -1,6 +1,9 @@
 "use strict";
 // Turns src/public/index.html into a VS Code webview page. Pure (no `vscode` import) so it can be tested.
 
+const fs = require("node:fs");
+const path = require("node:path");
+
 const ATTR = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escAttr = (s) => String(s).replace(/[&<>"']/g, (c) => ATTR[c]);
 
@@ -12,8 +15,9 @@ const escAttr = (s) => String(s).replace(/[&<>"']/g, (c) => ATTR[c]);
  * @param {string} o.assetBase     webview URI of src/public (no trailing slash)
  * @param {string} o.bridgeSrc     webview URI of vscode/webview-bridge.js
  * @param {string} [o.initialQuery] search to open with, e.g. `path:src/app.js`
+ * @param {string} [o.initialHash]  route hash to open with, e.g. `#/compare` or `#/commit/<sha>`
  */
-function renderWebviewHtml(indexHtml, { cspSource, nonce, assetBase, bridgeSrc, initialQuery = "" }) {
+function renderWebviewHtml(indexHtml, { cspSource, nonce, assetBase, bridgeSrc, initialQuery = "", initialHash = "" }) {
   if (!/^[A-Za-z0-9+/=_-]{16,}$/.test(nonce)) throw new Error("renderWebviewHtml: the nonce must be at least 16 base64 characters");
   const base = assetBase.replace(/\/+$/, "");
   const csp = [
@@ -38,6 +42,7 @@ function renderWebviewHtml(indexHtml, { cspSource, nonce, assetBase, bridgeSrc, 
   const head =
     `\n    <meta http-equiv="Content-Security-Policy" content="${escAttr(csp)}" />` +
     `\n    <meta name="git-tm-initial-query" content="${escAttr(initialQuery)}" />` +
+    `\n    <meta name="git-tm-initial-hash" content="${escAttr(initialHash)}" />` +
     `\n    <script nonce="${nonce}" src="${escAttr(bridgeSrc)}"></script>`;
   if (!/<head>/i.test(out)) throw new Error("renderWebviewHtml: no <head> in index.html");
   // Right after <meta charset>, so the policy and the bridge come before any other script.
@@ -68,6 +73,30 @@ function isRequest(msg) {
   );
 }
 
+/** Accept only safe openFile requests from the webview. */
+function isOpenFileMessage(msg) {
+  return Boolean(
+    msg &&
+    typeof msg === "object" &&
+    msg.type === "openFile" &&
+    typeof msg.path === "string" &&
+    msg.path.length > 0 &&
+    !msg.path.includes("\0") &&
+    (msg.line === undefined || (Number.isInteger(msg.line) && msg.line >= 1))
+  );
+}
+
+/** Resolve a repository-relative path and return null if it escapes the repository root. */
+function resolveRepoFile(repoRoot, relPath) {
+  if (!repoRoot || !relPath || typeof relPath !== "string" || relPath.includes("\0")) return null;
+  if (path.isAbsolute(relPath)) return null;
+  const root = path.resolve(repoRoot);
+  const full = path.resolve(root, relPath);
+  const rel = path.relative(root, full);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return null;
+  return full;
+}
+
 /**
  * Edit mode comes from user settings only; a workspace's .vscode/settings.json must never be able to
  * turn it on. In a remote window (SSH, WSL, Codespaces) VS Code reports the user setting merged with
@@ -78,4 +107,105 @@ function isEditModeEnabled(inspected) {
   return inspected?.globalValue === true;
 }
 
-module.exports = { renderWebviewHtml, fileHistoryQuery, isRequest, isEditModeEnabled };
+/** Parse `git blame -L N,N --porcelain` output for a single line. */
+function parsePorcelainBlameLine(stdout) {
+  if (!stdout || typeof stdout !== "string") return null;
+  const lines = stdout.split(/\r?\n/);
+  // SHA-1 (40) or SHA-256 (64) object names.
+  const head = lines[0]?.match(/^([0-9a-f]{40}|[0-9a-f]{64})\s/);
+  if (!head) return null;
+  const hash = head[1];
+  const uncommitted = /^0+$/.test(hash);
+  let author = "";
+  let time = 0;
+  let summary = "";
+  for (let i = 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (l.startsWith("\t")) break;
+    if (l.startsWith("author ")) author = l.slice(7);
+    else if (l.startsWith("author-time ")) time = Number(l.slice(12)) || 0;
+    else if (l.startsWith("summary ")) summary = l.slice(8);
+  }
+  return { hash, author: author || "Unknown", time, summary, uncommitted };
+}
+
+/** Format a compact relative age + author + summary string for inline editor blame. */
+function formatInlineBlame(info, nowSec = Math.floor(Date.now() / 1000)) {
+  if (!info) return "";
+  if (info.uncommitted) return "You, uncommitted";
+  const diff = Math.max(0, nowSec - (info.time || nowSec));
+  let age;
+  if (diff < 60) age = "just now";
+  else if (diff < 3600) age = `${Math.floor(diff / 60)}m ago`;
+  else if (diff < 86400) age = `${Math.floor(diff / 3600)}h ago`;
+  else if (diff < 2592000) age = `${Math.floor(diff / 86400)}d ago`;
+  else if (diff < 31536000) age = `${Math.floor(diff / 2592000)}mo ago`;
+  else age = `${Math.floor(diff / 31536000)}y ago`;
+  const subj = info.summary.length > 64 ? `${info.summary.slice(0, 61)}…` : info.summary;
+  return subj ? `${info.author}, ${age} · ${subj}` : `${info.author}, ${age}`;
+}
+
+/** Escape text so it shows literally in a MarkdownString: commit authors and subjects are untrusted. */
+function escapeMarkdown(text) {
+  return String(text ?? "").replace(/[\\`*_{}\[\]()<>#+\-.!|~]/g, "\\$&").replace(/\r?\n/g, " ");
+}
+
+/** The commands the inline blame hover may run; the hover is trusted for these only. */
+const HOVER_COMMANDS = ["gitTm.openCommit", "gitTm.openFileHistory"];
+
+/**
+ * Markdown for the inline blame hover. Everything from the commit is escaped, so a crafted author
+ * name or subject can't add links; the only links are the two built here.
+ */
+function inlineBlameHoverMarkdown(info, { root, fileUri, dateText = "" }) {
+  if (!info) return "";
+  if (info.uncommitted) return "**Uncommitted changes**";
+  const openCommitArgs = encodeURIComponent(JSON.stringify([{ root, hash: info.hash }]));
+  const fileHistArgs = encodeURIComponent(JSON.stringify([fileUri]));
+  return [
+    `**${escapeMarkdown(info.author)}**${dateText ? ` · ${escapeMarkdown(dateText)}` : ""}`,
+    info.summary ? escapeMarkdown(info.summary) : "",
+    `\`${info.hash.slice(0, 7)}\` — [Open commit in Git Time Machine](command:gitTm.openCommit?${openCommitArgs}) · [File History](command:gitTm.openFileHistory?${fileHistArgs})`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** A commit id from a command argument: full SHA-1 or SHA-256, or an abbreviation of at least 7. */
+const isCommitId = (hash) => typeof hash === "string" && /^[0-9a-f]{7,64}$/i.test(hash);
+
+/**
+ * Like resolveRepoFile, but also follows symlinks: a link inside the repository that points
+ * outside it is refused. Returns the real path, or null.
+ */
+function resolveRepoFileReal(repoRoot, relPath) {
+  const full = resolveRepoFile(repoRoot, relPath);
+  if (!full) return null;
+  let realRoot;
+  let realFull;
+  try {
+    realRoot = fs.realpathSync(repoRoot);
+    realFull = fs.realpathSync(full);
+  } catch {
+    return null; // missing file
+  }
+  const rel = path.relative(realRoot, realFull);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return null;
+  return realFull;
+}
+
+module.exports = {
+  escapeMarkdown,
+  HOVER_COMMANDS,
+  inlineBlameHoverMarkdown,
+  isCommitId,
+  resolveRepoFileReal,
+  renderWebviewHtml,
+  fileHistoryQuery,
+  isRequest,
+  isOpenFileMessage,
+  resolveRepoFile,
+  isEditModeEnabled,
+  parsePorcelainBlameLine,
+  formatInlineBlame,
+};

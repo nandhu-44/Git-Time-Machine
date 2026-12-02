@@ -369,6 +369,7 @@ export async function mountChanges(el, opts) {
     const res = sec._res;
     const tools = html`<div class="file-tools">
         ${to !== WORKTREE && f.status !== "D" && opts.onOpenFile ? html`<button class="btn btn-sm btn-ghost" data-act="open-file">View file</button>` : ""}
+        ${f.status !== "D" && globalThis.gitTmBridge?.openFile ? html`<button class="btn btn-sm btn-ghost" data-act="open-editor" title="Open current file in VS Code">${raw(icons.external)} Open in Editor</button>` : ""}
         ${opts.onFileHistory ? html`<button class="btn btn-sm btn-ghost" data-act="file-history">${raw(icons.history)} History</button>` : ""}
         ${f.binary ? "" : html`<button class="btn btn-sm btn-ghost" data-act="full" aria-pressed="${sec._full}">${sec._full ? "Show changes only" : "Show full file"}</button>`}
       </div>`;
@@ -409,6 +410,8 @@ export async function mountChanges(el, opts) {
         return paint(sec);
       case "open-file":
         return opts.onOpenFile(f.path, to);
+      case "open-editor":
+        return globalThis.gitTmBridge?.openFile(f.path);
       case "file-history":
         return opts.onFileHistory(f.path);
     }
