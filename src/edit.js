@@ -382,13 +382,18 @@ async function readLog(repo) {
 async function writeLog(repo, entries) {
   const file = await logPath(repo);
   await mkdir(path.dirname(file), { recursive: true });
+  const kept = entries.slice(-MAX_LOG);
+  const evicted = entries.length > MAX_LOG ? entries.slice(0, entries.length - MAX_LOG) : [];
   const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   try {
-    await writeFile(tmp, JSON.stringify(entries.slice(-MAX_LOG), null, 2) + "\n");
+    await writeFile(tmp, JSON.stringify(kept, null, 2) + "\n");
     await rename(tmp, file);
   } catch (e) {
     await unlink(tmp).catch(() => {});
     throw e;
+  }
+  for (const e of evicted) {
+    if (e?.id) await removeBackup(repo, e.id);
   }
 }
 

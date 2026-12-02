@@ -1,6 +1,6 @@
 // Reflog view: recent HEAD movements and read-only recovery of lost commits.
 
-import { api, html, raw, $, avatar, refBadges, relTime, fullDate, short, plural, icons, copyText, loading, errorBox, empty } from "./ui.js";
+import { api, html, raw, $, avatar, refBadges, relTime, fullDate, short, plural, icons, copyText, openContextMenu, loading, errorBox, empty } from "./ui.js";
 import { mountBackups } from "./edit.js";
 
 const PAGE = 200;
@@ -225,6 +225,23 @@ export function createReflog(app) {
       act.textContent = "Loading…";
       load({ more: true });
     }
+  });
+
+  el.addEventListener("contextmenu", (e) => {
+    const item = e.target.closest(".reflog-item");
+    if (!item) return;
+    const entry = entries.find((x) => x.index === Number(item.dataset.index));
+    if (!entry) return;
+    const isHead = app.repo?.head && entry.hash === app.repo.head;
+    const rescueCmd = `git branch rescue-${short(entry.hash)} ${short(entry.hash)}`;
+    openContextMenu(e, [
+      { label: "Open commit", icon: icons.file, onClick: () => app.navigate(`#/commit/${entry.hash}`) },
+      !isHead && app.repo?.head ? { label: "Compare to HEAD", icon: icons.compare, onClick: () => app.navigate(`#/compare/${entry.hash}..HEAD`) } : null,
+      "sep",
+      { label: `Copy SHA (${short(entry.hash)})`, icon: icons.copy, onClick: () => copyText(entry.hash, "Commit SHA copied") },
+      entry.orphaned ? "sep" : null,
+      entry.orphaned ? { label: "Copy rescue command", icon: icons.copy, cls: "warn", onClick: () => copyText(rescueCmd, "Rescue command copied") } : null,
+    ]);
   });
 
   el.addEventListener("input", (e) => {

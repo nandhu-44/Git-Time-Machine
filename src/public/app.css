@@ -3444,6 +3444,11 @@ dialog.edit-dialog::backdrop {
     font-size: 10.5px;
   }
 
+  .mode-banner {
+    padding: 5px 8px 5px 10px;
+    font-size: 11.5px;
+  }
+
   dialog.edit-dialog {
     padding: 16px;
   }

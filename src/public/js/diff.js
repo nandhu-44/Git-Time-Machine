@@ -328,6 +328,14 @@ export async function mountChanges(el, opts) {
       const auto = files.length <= 8 && total <= 600 ? files.length : files.length <= 30 ? 1 : 0;
       $$(".file", el).slice(0, auto).forEach((sec) => toggle(sec, true));
     }
+    syncExpandBtn();
+  }
+
+  function syncExpandBtn() {
+    const btn = $('[data-act="expand-all"]', el);
+    if (!btn) return;
+    const secs = $$(".file", el);
+    btn.textContent = secs.length && secs.every((s) => s.classList.contains("open")) ? "Collapse all" : "Expand all";
   }
 
   async function toggle(sec, open) {
@@ -337,6 +345,7 @@ export async function mountChanges(el, opts) {
     body.hidden = !willOpen;
     head.setAttribute("aria-expanded", String(willOpen));
     sec.classList.toggle("open", willOpen);
+    syncExpandBtn();
     if (willOpen && !body.dataset.loaded) await loadPatch(sec);
   }
 
