@@ -17,7 +17,7 @@ test("stage() copies the extension and src/, with the root version stamped in", 
     assert.equal(manifest.name, "git-tm");
     assert.equal(manifest.publisher, "nandhu-44");
     assert.equal(manifest.main, "./extension.cjs");
-    for (const f of ["extension.cjs", "webview-html.cjs", "webview-bridge.js", "icon.png", "README.md", "LICENSE", "src/index.js", "src/server.js", "src/public/index.html", "src/public/js/main.js"]) {
+    for (const f of ["extension.cjs", "webview-html.cjs", "webview-bridge.js", "icon.png", "activity-icon.svg", "README.md", "LICENSE", "src/index.js", "src/server.js", "src/public/index.html", "src/public/js/main.js"]) {
       assert.ok(existsSync(path.join(dir, f)), f);
     }
     for (const f of ["build-vsix.mjs", "src/cli.js", "src/listen-again.js", "src/types", "test"]) {

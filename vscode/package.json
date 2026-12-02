@@ -37,6 +37,9 @@
     "workspace"
   ],
   "main": "./extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
@@ -45,6 +48,29 @@
     "virtualWorkspaces": false
   },
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "gitTm",
+          "title": "Git Time Machine",
+          "icon": "activity-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "gitTm": [
+        {
+          "id": "gitTm.launcher",
+          "name": "Quick Launch"
+        }
+      ],
+      "scm": [
+        {
+          "id": "gitTm.scmLauncher",
+          "name": "Git Time Machine"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "gitTm.open",
@@ -53,10 +79,39 @@
         "icon": "$(history)"
       },
       {
+        "command": "gitTm.openCompare",
+        "title": "Open Compare / Time Travel",
+        "category": "Git Time Machine",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "gitTm.openReflog",
+        "title": "Open Reflog Recovery",
+        "category": "Git Time Machine",
+        "icon": "$(history)"
+      },
+      {
+        "command": "gitTm.openInsights",
+        "title": "Open Repository Insights",
+        "category": "Git Time Machine",
+        "icon": "$(graph)"
+      },
+      {
         "command": "gitTm.openFileHistory",
         "title": "Open File History in Git Time Machine",
         "category": "Git Time Machine",
         "icon": "$(history)"
+      },
+      {
+        "command": "gitTm.openCommit",
+        "title": "Open Commit in Git Time Machine",
+        "category": "Git Time Machine"
+      },
+      {
+        "command": "gitTm.openSettings",
+        "title": "Open Settings",
+        "category": "Git Time Machine",
+        "icon": "$(gear)"
       }
     ],
     "menus": {
@@ -92,12 +147,26 @@
         {
           "command": "gitTm.openFileHistory",
           "when": "resourceScheme == file"
+        },
+        {
+          "command": "gitTm.openCommit",
+          "when": "false"
         }
       ]
     },
     "configuration": {
       "title": "Git Time Machine",
       "properties": {
+        "gitTm.showStatusBarItem": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the **Git TM** launch button in the bottom-left Status Bar."
+        },
+        "gitTm.inlineBlame": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show a subtle inline Git blame annotation on the active editor line with a hover link to open the commit in Git Time Machine."
+        },
         "gitTm.enableEditMode": {
           "type": "boolean",
           "default": false,
