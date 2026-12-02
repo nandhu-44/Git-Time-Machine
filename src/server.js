@@ -62,16 +62,17 @@ function attachAvatars(enabled, ...lists) {
   return map;
 }
 
-export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = false, onEdit, onLog } = {}) {
-  const staticCache = new Map();
-  const checkHost = LOOPBACK.has(host);
-  // Changing history from another device is a different risk from reading it: edit mode is local only.
-  if (edit && !checkHost) throw new Error("Edit mode only works on a loopback host (127.0.0.1, localhost or ::1)");
-
+/**
+ * The JSON API without a transport: the HTTP server and the VS Code extension both use it, so
+ * routes, validation and edit tokens live in one place.
+ * handle({ method, path, query, body }) resolves to { status, data } and never throws.
+ * `body` is a parsed object, or a function returning a promise of one (read only by routes that need it).
+ */
+export function createApiHandler(repo, { avatars = true, edit = false, onEdit, onLog, editOffMessage } = {}) {
   // Previewed plans, by one-time token, so apply can only move a branch to a tip git-tm computed.
   const plans = new Map();
   const requireEdit = () => {
-    if (!edit) throw new GitError("Edit mode is off. Start git-tm with --edit to change history.", 403);
+    if (!edit) throw new GitError(editOffMessage || "Edit mode is off. Start git-tm with --edit to change history.", 403);
   };
 
   const bool = (v) => v === "1" || v === "true";
@@ -134,9 +135,9 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = 
       requireEdit();
       return { backups: await listBackups(repo) };
     },
-    "POST /api/edit/preview": async (q, req) => {
+    "POST /api/edit/preview": async (q, readBody) => {
       requireEdit();
-      const body = await readJson(req);
+      const body = await readBody();
       const plan = await planEdit(repo, {
         type: body.op,
         commit: body.commit,
@@ -151,9 +152,9 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = 
       plans.set(token, { plan, expires: now + PLAN_TTL });
       return { token, plan };
     },
-    "POST /api/edit/apply": async (q, req) => {
+    "POST /api/edit/apply": async (q, readBody) => {
       requireEdit();
-      const body = await readJson(req);
+      const body = await readBody();
       const entry = typeof body.token === "string" ? plans.get(body.token) : null;
       if (!entry || entry.expires < Date.now()) throw new GitError("This preview has expired. Preview the edit again.", 400);
       // A double click must not run the same edit twice (duplicate backups and log entries).
@@ -169,14 +170,54 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = 
       onEdit?.({ ...result, op: entry.plan.type, summary: entry.plan.summary, count: entry.plan.rewritten.length || entry.plan.added.length });
       return result;
     },
-    "POST /api/edit/undo": async (q, req) => {
+    "POST /api/edit/undo": async (q, readBody) => {
       requireEdit();
-      const body = await readJson(req);
+      const body = await readBody();
       const result = await undoEdit(repo, body.id, { newBranch: body.newBranch });
       onEdit?.({ ...result, op: body.newBranch ? "restore" : "undo" });
       return result;
     },
   };
+
+  // A broken logger must never fail a request, or get the same request logged twice by the error path.
+  const logRequest = (event) => {
+    if (!onLog || event.path === "/api/state") return;
+    try {
+      onLog(event);
+    } catch (err) {
+      console.error(`onLog failed: ${err?.stack || err}`);
+    }
+  };
+
+  return {
+    /** True when `method path` is a known endpoint. */
+    has: (method, path) => Object.hasOwn(routes, `${method} ${path}`),
+    async handle({ method = "GET", path, query, body } = {}) {
+      const started = performance.now();
+      const q = query instanceof URLSearchParams ? query : new URLSearchParams(query || "");
+      const route = routes[`${method} ${path}`];
+      if (!route) return { status: 404, data: { error: "Unknown endpoint" } };
+      const readBody = typeof body === "function" ? body : async () => checkObject(body ?? {});
+      try {
+        const data = await route(q, readBody);
+        logRequest({ method, path, query: q, status: 200, ms: Math.round(performance.now() - started) });
+        return { status: 200, data };
+      } catch (err) {
+        const status = err instanceof GitError ? err.status : 500;
+        if (status >= 500) console.error(`${method} ${path}: ${err instanceof GitError ? err.message : err?.stack || err}`);
+        logRequest({ method, path, query: q, status, ms: Math.round(performance.now() - started), error: err?.message });
+        return { status, data: { error: err?.message || "Internal error", ...(err?.conflicts ? { conflicts: err.conflicts } : {}) } };
+      }
+    },
+  };
+}
+
+export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = false, onEdit, onLog } = {}) {
+  const staticCache = new Map();
+  const checkHost = LOOPBACK.has(host);
+  // Changing history from another device is a different risk from reading it: edit mode is local only.
+  if (edit && !checkHost) throw new Error("Edit mode only works on a loopback host (127.0.0.1, localhost or ::1)");
+  const api = createApiHandler(repo, { avatars, edit, onEdit, onLog });
 
   async function serveStatic(res, pathname) {
     let rel = "index.html";
@@ -203,19 +244,7 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = 
     res.end(body);
   }
 
-  // A broken logger must never fail a request, or get the same request logged twice by the error path.
-  const logRequest = (event) => {
-    if (!onLog || event.path === "/api/state") return;
-    try {
-      onLog(event);
-    } catch (err) {
-      console.error(`onLog failed: ${err?.stack || err}`);
-    }
-  };
-
   return http.createServer(async (req, res) => {
-    let apiUrl = null;
-    const started = onLog ? performance.now() : 0;
     try {
       if (checkHost) {
         const h = (req.headers.host || "").toLowerCase().replace(/:\d+$/, "");
@@ -226,20 +255,15 @@ export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = 
         if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "Method not allowed");
         return await serveStatic(res, url.pathname);
       }
-      apiUrl = url;
-      const route = routes[`${req.method} ${url.pathname}`];
-      if (!route) return json(res, 404, { error: "Unknown endpoint" });
+      if (!api.has(req.method, url.pathname)) return json(res, 404, { error: "Unknown endpoint" });
       // Simple CSRF guard: browsers will not send this custom header cross-origin without a preflight.
       if (req.method !== "GET" && req.headers["x-git-tm"] !== "1") return json(res, 403, { error: "Forbidden" });
-      const data = await route(url.searchParams, req);
-      json(res, 200, data);
-      logRequest({ method: req.method, path: url.pathname, query: url.searchParams, status: 200, ms: Math.round(performance.now() - started) });
+      const { status, data } = await api.handle({ method: req.method, path: url.pathname, query: url.searchParams, body: () => readJson(req) });
+      json(res, status, data);
     } catch (err) {
-      const status = err instanceof GitError ? err.status : 500;
-      if (status >= 500) console.error(`${req.method} ${req.url}: ${err instanceof GitError ? err.message : err.stack}`);
-      if (apiUrl) logRequest({ method: req.method, path: apiUrl.pathname, query: apiUrl.searchParams, status, ms: Math.round(performance.now() - started), error: err.message });
+      console.error(`${req.method} ${req.url}: ${err?.stack || err}`);
       if (res.headersSent) res.destroy();
-      else json(res, status, { error: err.message || "Internal error", ...(err.conflicts ? { conflicts: err.conflicts } : {}) });
+      else json(res, 500, { error: "Internal error" });
     }
   });
 }
@@ -261,6 +285,10 @@ async function readJson(req) {
   } catch {
     throw new GitError("Invalid JSON body", 400);
   }
+  return checkObject(data);
+}
+
+function checkObject(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new GitError("Expected a JSON object", 400);
   return data;
 }

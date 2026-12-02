@@ -14,6 +14,42 @@ export interface ServerOptions {
   onLog?: (event: { method: string; path: string; query: URLSearchParams; status: number; ms: number; error?: string }) => void;
 }
 
+export interface ApiHandlerOptions {
+  /** Include avatar URLs in responses. Default true. */
+  avatars?: boolean;
+  /** Enable the /api/edit/* routes. The caller decides who can reach the handler. Default false. */
+  edit?: boolean;
+  /** Error message for edit routes while edit mode is off. */
+  editOffMessage?: string;
+  onEdit?: ServerOptions["onEdit"];
+  onLog?: ServerOptions["onLog"];
+}
+
+export interface ApiRequest {
+  method?: "GET" | "POST";
+  /** For example "/api/history". */
+  path: string;
+  query?: URLSearchParams | string | Record<string, string>;
+  /** A parsed JSON object, or a function that resolves to one (read only by routes that need a body). */
+  body?: object | (() => Promise<object>);
+}
+
+export interface ApiResponse {
+  status: number;
+  /** The route's result, or { error, conflicts? } when status is not 200. */
+  data: any;
+}
+
+export interface ApiHandler {
+  /** True when `method path` is a known endpoint. */
+  has(method: string, path: string): boolean;
+  /** Run one API request. Never rejects: errors come back with a 4xx/5xx status. */
+  handle(request: ApiRequest): Promise<ApiResponse>;
+}
+
+/** The git-tm JSON API without a transport, shared by createServer() and the VS Code extension. */
+export function createApiHandler(repo: Repo, options?: ApiHandlerOptions): ApiHandler;
+
 /** An HTTP server for the git-tm web interface and its JSON API. Call listen() to start it. */
 export function createServer(repo: Repo, options?: ServerOptions): Server;
 
