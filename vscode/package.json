@@ -164,7 +164,7 @@
         },
         "gitTm.inlineBlame": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "markdownDescription": "Show a subtle inline Git blame annotation on the active editor line with a hover link to open the commit in Git Time Machine."
         },
         "gitTm.enableEditMode": {

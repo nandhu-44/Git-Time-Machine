@@ -1,6 +1,6 @@
 # Git Time Machine for VS Code
 
-Explore your repository's history without leaving the editor: interactive commit graph, syntax-highlighted diffs, inline blame, reflog recovery, insights, and **time travel** between any two commits, step by step.
+Explore your repository's history without leaving the editor: interactive commit graph, syntax-highlighted diffs, optional inline blame, reflog recovery, insights, and **time travel** between any two commits, step by step.
 
 **Free forever · MIT · Private repos included · No account · No telemetry · Zero dependencies.**
 
@@ -28,7 +28,7 @@ By default Git Time Machine only reads your repository. Turn on **`gitTm.enableE
 | Setting | Default | Description |
 | --- | --- | --- |
 | `gitTm.showStatusBarItem` | `true` | Show the **Git TM** launch button in the bottom-left Status Bar |
-| `gitTm.inlineBlame` | `true` | Show subtle inline Git blame on the active editor line with hover links |
+| `gitTm.inlineBlame` | `false` | Show subtle inline Git blame on the active editor line with hover links |
 | `gitTm.enableEditMode` | `false` | Allow changing history (user or remote-machine settings only) |
 | `gitTm.avatars` | `true` | Show author avatars from GitHub and Gravatar |
 

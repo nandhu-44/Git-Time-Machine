@@ -1,6 +1,7 @@
 "use strict";
 // Turns src/public/index.html into a VS Code webview page. Pure (no `vscode` import) so it can be tested.
 
+const fs = require("node:fs");
 const path = require("node:path");
 
 const ATTR = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -110,7 +111,8 @@ function isEditModeEnabled(inspected) {
 function parsePorcelainBlameLine(stdout) {
   if (!stdout || typeof stdout !== "string") return null;
   const lines = stdout.split(/\r?\n/);
-  const head = lines[0]?.match(/^([0-9a-f]{40})\s/);
+  // SHA-1 (40) or SHA-256 (64) object names.
+  const head = lines[0]?.match(/^([0-9a-f]{40}|[0-9a-f]{64})\s/);
   if (!head) return null;
   const hash = head[1];
   const uncommitted = /^0+$/.test(hash);
@@ -143,7 +145,61 @@ function formatInlineBlame(info, nowSec = Math.floor(Date.now() / 1000)) {
   return subj ? `${info.author}, ${age} · ${subj}` : `${info.author}, ${age}`;
 }
 
+/** Escape text so it shows literally in a MarkdownString: commit authors and subjects are untrusted. */
+function escapeMarkdown(text) {
+  return String(text ?? "").replace(/[\\`*_{}\[\]()<>#+\-.!|~]/g, "\\$&").replace(/\r?\n/g, " ");
+}
+
+/** The commands the inline blame hover may run; the hover is trusted for these only. */
+const HOVER_COMMANDS = ["gitTm.openCommit", "gitTm.openFileHistory"];
+
+/**
+ * Markdown for the inline blame hover. Everything from the commit is escaped, so a crafted author
+ * name or subject can't add links; the only links are the two built here.
+ */
+function inlineBlameHoverMarkdown(info, { root, fileUri, dateText = "" }) {
+  if (!info) return "";
+  if (info.uncommitted) return "**Uncommitted changes**";
+  const openCommitArgs = encodeURIComponent(JSON.stringify([{ root, hash: info.hash }]));
+  const fileHistArgs = encodeURIComponent(JSON.stringify([fileUri]));
+  return [
+    `**${escapeMarkdown(info.author)}**${dateText ? ` · ${escapeMarkdown(dateText)}` : ""}`,
+    info.summary ? escapeMarkdown(info.summary) : "",
+    `\`${info.hash.slice(0, 7)}\` — [Open commit in Git Time Machine](command:gitTm.openCommit?${openCommitArgs}) · [File History](command:gitTm.openFileHistory?${fileHistArgs})`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** A commit id from a command argument: full SHA-1 or SHA-256, or an abbreviation of at least 7. */
+const isCommitId = (hash) => typeof hash === "string" && /^[0-9a-f]{7,64}$/i.test(hash);
+
+/**
+ * Like resolveRepoFile, but also follows symlinks: a link inside the repository that points
+ * outside it is refused. Returns the real path, or null.
+ */
+function resolveRepoFileReal(repoRoot, relPath) {
+  const full = resolveRepoFile(repoRoot, relPath);
+  if (!full) return null;
+  let realRoot;
+  let realFull;
+  try {
+    realRoot = fs.realpathSync(repoRoot);
+    realFull = fs.realpathSync(full);
+  } catch {
+    return null; // missing file
+  }
+  const rel = path.relative(realRoot, realFull);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return null;
+  return realFull;
+}
+
 module.exports = {
+  escapeMarkdown,
+  HOVER_COMMANDS,
+  inlineBlameHoverMarkdown,
+  isCommitId,
+  resolveRepoFileReal,
   renderWebviewHtml,
   fileHistoryQuery,
   isRequest,

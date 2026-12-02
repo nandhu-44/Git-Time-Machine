@@ -13,10 +13,13 @@ const {
   fileHistoryQuery,
   isRequest,
   isOpenFileMessage,
-  resolveRepoFile,
   isEditModeEnabled,
   parsePorcelainBlameLine,
   formatInlineBlame,
+  inlineBlameHoverMarkdown,
+  HOVER_COMMANDS,
+  isCommitId,
+  resolveRepoFileReal,
 } = require("./webview-html.cjs");
 
 // In the packaged extension src/ sits next to this file; in this repository it is one level up.
@@ -38,7 +41,7 @@ function settings() {
     edit: isEditModeEnabled(c.inspect("enableEditMode")),
     avatars: c.get("avatars", true) !== false,
     showStatusBarItem: c.get("showStatusBarItem", true) !== false,
-    inlineBlame: c.get("inlineBlame", true) !== false,
+    inlineBlame: c.get("inlineBlame", false) === true,
   };
 }
 
@@ -53,7 +56,8 @@ async function makeHandler(repo) {
 }
 
 async function openRepoFileInEditor(repoRoot, relPath, line) {
-  const full = resolveRepoFile(repoRoot, relPath);
+  // resolveRepoFileReal also refuses symlinks that lead out of the repository.
+  const full = resolveRepoFileReal(repoRoot, relPath);
   if (!full || !fs.existsSync(full)) {
     vscode.window.showInformationMessage(`Git Time Machine: ${relPath} does not exist in the working tree.`);
     return;
@@ -165,7 +169,7 @@ async function cmdOpenFileHistory(uri) {
 async function cmdOpenCommit(arg) {
   if (!arg || typeof arg !== "object") return;
   const { root, hash } = arg;
-  if (typeof root !== "string" || typeof hash !== "string" || !/^[0-9a-f]{7,40}$/i.test(hash)) return;
+  if (typeof root !== "string" || !isCommitId(hash)) return;
   await openPanel(root, { hash: `#/commit/${hash}` });
 }
 
@@ -251,7 +255,11 @@ function createInlineBlameController() {
     let out;
     try {
       const { git } = await core();
-      out = await git(root, ["blame", "-L", `${lineNum},${lineNum}`, "--porcelain", "--", rel], { timeout: 5000 });
+      // --contents - blames the editor's text, so unsaved edits don't shift the line to another commit.
+      out = await git(root, ["blame", "-L", `${lineNum},${lineNum}`, "--porcelain", "--contents", "-", "--", rel], {
+        input: editor.document.getText(),
+        timeout: 5000,
+      });
     } catch {
       clear(editor);
       return;
@@ -271,19 +279,16 @@ function createInlineBlameController() {
     const endCol = editor.document.lineAt(lineIdx).range.end.character;
     const range = new vscode.Range(lineIdx, endCol, lineIdx, endCol);
 
-    const md = new vscode.MarkdownString(undefined, true);
-    md.isTrusted = true;
-    if (info.uncommitted) {
-      md.appendMarkdown("**Uncommitted changes**");
-    } else {
-      const shortSha = info.hash.slice(0, 7);
-      const openCommitArgs = encodeURIComponent(JSON.stringify([{ root, hash: info.hash }]));
-      const fileHistArgs = encodeURIComponent(JSON.stringify([editor.document.uri]));
-      const dateStr = info.time ? new Date(info.time * 1000).toLocaleString() : "";
-      md.appendMarkdown(`**${info.author}**${dateStr ? ` · ${dateStr}` : ""}\n\n`);
-      if (info.summary) md.appendText(info.summary).appendMarkdown("\n\n");
-      md.appendMarkdown(`\`${shortSha}\` — [Open commit in Git Time Machine](command:gitTm.openCommit?${openCommitArgs}) · [File History](command:gitTm.openFileHistory?${fileHistArgs})`);
-    }
+    const md = new vscode.MarkdownString(
+      inlineBlameHoverMarkdown(info, {
+        root,
+        fileUri: editor.document.uri,
+        dateText: info.time ? new Date(info.time * 1000).toLocaleString() : "",
+      }),
+      true,
+    );
+    // Trust only our own two commands: commit authors and subjects come from whoever made the commit.
+    md.isTrusted = { enabledCommands: HOVER_COMMANDS };
 
     editor.setDecorations(deco, [
       {

@@ -2,6 +2,18 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## Unreleased
+
+#### New (VS Code extension)
+- **Activity Bar view** with quick links to History, Compare and Time Travel, Reflog, Insights, the active file's history and the edit-mode setting. The same links appear in the Source Control sidebar.
+- **Status Bar button** to open Git Time Machine (`gitTm.showStatusBarItem`, on by default).
+- **Inline blame** for the line under the cursor, with links to open the commit or the file's history (`gitTm.inlineBlame`, off by default). It blames what's in the editor, so unsaved changes show as uncommitted instead of pointing at the wrong commit.
+- **Open in Editor** from a commit's changes and from the file viewer.
+
+#### Security
+- The inline blame hover escapes the author and subject, and can only run Git Time Machine's own two commands, so a crafted commit can't add links to other commands.
+- *Open in Editor* refuses paths and symlinks that lead outside the repository.
+
 ## v2.1.1: VS Code Marketplace listing
 
 _Released 2026-12-02_
