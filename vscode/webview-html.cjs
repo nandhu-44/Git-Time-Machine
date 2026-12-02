@@ -69,11 +69,13 @@ function isRequest(msg) {
 }
 
 /**
- * Edit mode comes from user or remote machine settings only; a workspace's .vscode/settings.json
- * must never be able to turn it on. Remote machine settings override local user settings when set.
+ * Edit mode comes from user settings only; a workspace's .vscode/settings.json must never be able to
+ * turn it on. In a remote window (SSH, WSL, Codespaces) VS Code reports the user setting merged with
+ * the remote machine's settings as `globalValue`, so remote machine settings are honoured too.
+ * (WorkspaceConfiguration.inspect() has no separate remote field.)
  */
 function isEditModeEnabled(inspected) {
-  return (inspected?.globalRemoteValue ?? inspected?.globalValue) === true;
+  return inspected?.globalValue === true;
 }
 
 module.exports = { renderWebviewHtml, fileHistoryQuery, isRequest, isEditModeEnabled };

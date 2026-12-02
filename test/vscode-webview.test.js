@@ -76,14 +76,13 @@ test("only well-formed API requests from the page are accepted", () => {
   }
 });
 
-test("edit mode honours user and remote machine settings, never workspace settings", () => {
+test("edit mode honours user settings (merged with remote machine settings), never workspace settings", () => {
   assert.equal(isEditModeEnabled(undefined), false);
   assert.equal(isEditModeEnabled({}), false);
   assert.equal(isEditModeEnabled({ globalValue: true }), true);
-  assert.equal(isEditModeEnabled({ globalRemoteValue: true }), true);
-  assert.equal(isEditModeEnabled({ globalValue: true, globalRemoteValue: false }), false);
-  assert.equal(isEditModeEnabled({ globalValue: false, globalRemoteValue: true }), true);
+  assert.equal(isEditModeEnabled({ globalValue: "true" }), false, "only a real boolean counts");
   assert.equal(isEditModeEnabled({ workspaceValue: true }), false);
+  assert.equal(isEditModeEnabled({ workspaceLanguageValue: true, workspaceFolderLanguageValue: true }), false);
   assert.equal(isEditModeEnabled({ workspaceFolderValue: true }), false);
   assert.equal(isEditModeEnabled({ globalValue: false, workspaceValue: true, workspaceFolderValue: true }), false);
 });

@@ -342,7 +342,7 @@ export function mountBackups(container, app) {
         </div>
         <div class="edit-backup-actions">
           ${b.canUndo
-            ? html`<button class="btn btn-sm" data-undo="${b.id}">${b.op === "undo" ? "Redo" : "Undo"}</button>`
+            ? html`<button class="btn btn-sm" data-undo="${b.id}" title="${b.op === "undo" ? `Redo: put ${b.branch} back to how it was before this undo` : `Undo: put ${b.branch} back to how it was before this edit`}">${b.op === "undo" ? "Redo" : "Undo"}</button>`
             : restoring === b.id
               ? html`<form class="edit-restore" data-restore="${b.id}">
                   <input name="branch" value="restore/${b.branch}-${b.id.slice(-4)}" aria-label="New branch name" autocomplete="off" />

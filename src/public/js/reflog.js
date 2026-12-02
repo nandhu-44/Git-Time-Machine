@@ -147,7 +147,7 @@ export function createReflog(app) {
     drawFull();
   }
 
-  // Edits made in edit mode, with Undo, shown above the reflog when git-tm runs with --edit.
+  // Edits made in edit mode, with Undo, shown above the reflog while edit mode is on.
   // One element per load, moved into place on each redraw, so typing in the filter doesn't refetch it.
   let backupsEl = null;
   function backupsSlot() {
