@@ -10,6 +10,9 @@ let repo;
 
 before(async () => {
   fx = makeFixture();
+  // Edits write commits, so the repository needs an identity even on CI machines without a global one.
+  fx.git("config", "user.name", "Ada Lovelace");
+  fx.git("config", "user.email", "ada@example.com");
   repo = await openRepo(fx.repo);
 });
 
