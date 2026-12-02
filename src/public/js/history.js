@@ -443,6 +443,12 @@ export function createHistory(app) {
   return {
     el,
     reload,
+    /** Draw the open commit again, for example after edit mode was switched on or off. */
+    redrawDetail() {
+      if (!openHash) return;
+      detailCtl?.destroy?.();
+      detailCtl = renderDetail(pane, app, openHash, {});
+    },
     open,
     onKey,
     show: () => requestAnimationFrame(() => paint(true)),

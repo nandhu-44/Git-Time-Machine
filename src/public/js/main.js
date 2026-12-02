@@ -1,4 +1,4 @@
-import { api, html, raw, $, $$, icons, toast, storage, copyText, openContextMenu, WORKTREE } from "./ui.js";
+import { api, html, raw, $, $$, icons, toast, storage, copyText, openContextMenu, clearAvatars, historyWriteState, WORKTREE } from "./ui.js";
 import { createHistory } from "./history.js";
 import { createCompare } from "./compare.js";
 import { createReflog } from "./reflog.js";
@@ -104,17 +104,21 @@ async function onSearch(e) {
 
 // ------------------------------------------------------------------ header + sidebar
 
+// In the VS Code extension, edit mode is a setting rather than a command-line flag.
+const inVsCode = Boolean(globalThis.gitTmBridge);
+
 function renderRepo() {
   const r = app.repo;
   const where = r.branch ?? (r.head ? `detached at ${r.head.slice(0, 7)}` : "no commits yet");
   $("#repo").innerHTML = String(html`<span class="repo-name" title="${r.root}">${r.name}</span>
     <span class="repo-branch" title="Current branch">${raw(icons.branch)}${where}</span>
-    ${r.edit ? html`<span class="edit-badge" title="Started with --edit: history can be changed. Every edit is backed up and can be undone.">Edit mode</span>` : ""}`);
+    ${r.edit ? html`<span class="edit-badge" title="${inVsCode ? "gitTm.enableEditMode is on" : "Started with --edit"}: history can be changed. Every edit is backed up and can be undone.">Edit mode</span>` : ""}`);
   document.title = `${r.name} · Git Time Machine`;
   const mb = $("#mode-banner");
   if (mb) {
     if (r.edit) {
       mb.className = "mode-banner edit";
+      mb.dataset.mode = "edit";
       mb.hidden = false;
       mb.innerHTML = String(html`<span><strong>Edit mode active</strong> — read-only protection is off. History can be rewritten here; every edit is previewed and backed up for Undo.</span>`);
       mb.onclick = null;
@@ -122,8 +126,11 @@ function renderRepo() {
       const show = !storage.get("hide-edit-hint", false);
       mb.className = "mode-banner";
       mb.hidden = !show;
-      if (show && !mb.childElementCount) {
-        mb.innerHTML = String(html`<span><strong>Read-only mode</strong> — want to reword, squash, drop, or revert commits? Restart with <code>git-tm --edit</code></span>
+      // Redraw when switching from edit mode (the setting can change while the page is open).
+      if (show && mb.dataset.mode !== "read-only") {
+        mb.dataset.mode = "read-only";
+        const how = inVsCode ? html`Turn on the <code>gitTm.enableEditMode</code> setting` : html`Restart with <code>git-tm --edit</code>`;
+        mb.innerHTML = String(html`<span><strong>Read-only mode</strong> — want to reword, squash, drop, or revert commits? ${how}</span>
           <button class="icon-btn" data-act="dismiss-mode" title="Dismiss" aria-label="Dismiss">${raw(icons.close)}</button>`);
         mb.onclick = (e) => {
           if (e.target.closest("[data-act=dismiss-mode]")) {
@@ -283,8 +290,18 @@ let offline = false;
 
 async function poll() {
   if (document.hidden && !offline) return;
+  // While git-tm itself moves a branch, or if it did during this request, the change isn't news:
+  // afterEdit() picks up the new state.
+  const before = historyWriteState();
+  if (before.busy) return;
   try {
     const { fingerprint: fp } = await api("state");
+    const after = historyWriteState();
+    if (after.seq !== before.seq) return;
+    if (fp === after.fingerprint && fp !== fingerprint) {
+      fingerprint = fp; // the state right after git-tm's own edit
+      return;
+    }
     if (fingerprint && fp !== fingerprint) {
       await app.reloadRepo();
       showBanner("changed");
@@ -474,6 +491,28 @@ async function boot() {
   setInterval(poll, 3000);
   poll();
   document.addEventListener("visibilitychange", poll);
+
+  // VS Code extension: open filtered (File History), retarget an open panel, or pick up changed settings.
+  const applyQuery = (q) => {
+    if (typeof q !== "string") return;
+    $("#search").value = q;
+    app.setFilter(q.trim() ? parseQuery(q) : null);
+  };
+  if (globalThis.gitTmBridge?.initialQuery) applyQuery(globalThis.gitTmBridge.initialQuery);
+  window.addEventListener("gtm-query", (e) => applyQuery(e.detail));
+  window.addEventListener("gtm-refresh", async () => {
+    try {
+      clearAvatars(); // refilled by the next responses if avatars are still on
+      await app.reloadRepo();
+      app.views.history.reload();
+      app.views.history.redrawDetail(); // its Edit button follows the setting
+      app.views.reflog.invalidate();
+      app.views.insights.invalidate();
+      if (app.current !== "history") route();
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  });
 }
 
 boot();
