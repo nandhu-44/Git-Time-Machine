@@ -2,7 +2,9 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
-## Unreleased
+## v2.2.0: VS Code sidebar, inline blame & Open in Editor
+
+_Released 2026-12-02_
 
 #### New (VS Code extension)
 - **Activity Bar view** with quick links to History, Compare and Time Travel, Reflog, Insights, the active file's history and the edit-mode setting. The same links appear in the Source Control sidebar.
