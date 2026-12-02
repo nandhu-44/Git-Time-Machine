@@ -2,7 +2,9 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
-## Unreleased
+## v2.1.0: VS Code extension
+
+_Released 2026-12-02_
 
 #### New
 - **VS Code extension:** Git Time Machine in an editor tab, from the Source Control title bar, the Command Palette, or *Open File History in Git Time Machine* on any file. It answers the page directly inside VS Code, with no local server or port, so it works over Remote SSH, WSL and Codespaces. It follows VS Code's light or dark theme. It is read-only unless `gitTm.enableEditMode` is on in your user settings.
