@@ -1,0 +1,114 @@
+{
+  "name": "git-tm",
+  "displayName": "Git Time Machine",
+  "description": "Explore Git history inside VS Code: commit graph, diffs, blame, reflog recovery, insights and time travel between any two commits, with opt-in safe history editing.",
+  "version": "0.0.0",
+  "publisher": "nandhu-44",
+  "license": "MIT",
+  "icon": "icon.png",
+  "homepage": "https://git-time-machine.js.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nandhu-44/Git-Time-Machine.git",
+    "directory": "vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/nandhu-44/Git-Time-Machine/issues"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Visualization"
+  ],
+  "keywords": [
+    "git",
+    "history",
+    "git graph",
+    "blame",
+    "reflog",
+    "time travel",
+    "diff",
+    "rebase"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./extension.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Git Time Machine runs git in the workspace, which can execute repository-configured programs."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "gitTm.open",
+        "title": "Open Git Time Machine",
+        "category": "Git Time Machine",
+        "icon": "$(history)"
+      },
+      {
+        "command": "gitTm.openFileHistory",
+        "title": "Open File History in Git Time Machine",
+        "category": "Git Time Machine",
+        "icon": "$(history)"
+      }
+    ],
+    "menus": {
+      "scm/title": [
+        {
+          "command": "gitTm.open",
+          "when": "scmProvider == git",
+          "group": "navigation@50"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "gitTm.openFileHistory",
+          "when": "!explorerResourceIsFolder && resourceScheme == file",
+          "group": "gitTm@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "gitTm.openFileHistory",
+          "when": "resourceScheme == file",
+          "group": "gitTm@1"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "gitTm.openFileHistory",
+          "when": "resourceScheme == file",
+          "group": "gitTm@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "gitTm.openFileHistory",
+          "when": "resourceScheme == file"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Git Time Machine",
+      "properties": {
+        "gitTm.enableEditMode": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "markdownDescription": "Allow changing history: reword, change author or date, squash, drop and revert. Every edit is previewed first, backed up under `refs/git-tm/backups/` and can be undone. Off by default, so Git Time Machine stays read-only. Only user (or remote machine) settings can turn it on, never a workspace's own settings."
+        },
+        "gitTm.avatars": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show author avatars from GitHub and Gravatar. Turn off to make no requests to those sites."
+        }
+      }
+    }
+  }
+}

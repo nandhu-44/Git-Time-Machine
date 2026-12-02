@@ -11,8 +11,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cli = path.join(root, "src", "cli.js");
 const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 
-function start(args, cwd) {
-  const child = spawn(process.execPath, [cli, ...args], { cwd, stdio: ["ignore", "pipe", "pipe"] });
+function start(args, cwd, env = process.env) {
+  const child = spawn(process.execPath, [cli, ...args], { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
   const output = { stdout: "", stderr: "" };
   for (const stream of ["stdout", "stderr"]) {
     child[stream].setEncoding("utf8");
@@ -138,7 +138,10 @@ test("startup banner prints all configured remotes and strips embedded credentia
     await git(fx.repo, ["remote", "add", "origin", "https://user:secret-token@github.com/example/repo.git"]);
     await git(fx.repo, ["remote", "add", "upstream", "git@github.com:upstream/repo.git"]);
 
-    const started = start(["-p", "0", fx.repo], root);
+    // Ignore git config injected through the environment (CI images and sandboxes often add
+    // url.<base>.insteadOf rules that would rewrite the SSH remote shown by `git remote -v`).
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_CONFIG_(PARAMETERS|COUNT|KEY_\d+|VALUE_\d+)$/.test(k)));
+    const started = start(["-p", "0", fx.repo], root, env);
     child = started.child;
     await waitFor(child, started.output, /Press Ctrl\+C to stop/);
 

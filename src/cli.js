@@ -255,7 +255,7 @@ async function main() {
   if (remotes.length) {
     const padName = Math.max(...remotes.map(([n]) => n.length));
     remotes.forEach(([name, rUrl], i) => {
-      const label = i === 0 ? c.dim(remotes.length > 1 ? "remote" : "remote") : "      ";
+      const label = i === 0 ? c.dim("remote") : "      ";
       console.log(`  ${label}  ${name.padEnd(padName)}  ${c.dim(rUrl)}`);
     });
   }

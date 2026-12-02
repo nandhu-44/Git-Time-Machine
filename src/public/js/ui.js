@@ -4,12 +4,57 @@ export const WORKTREE = "WORKTREE";
 
 const avatarMap = Object.create(null);
 
-export async function api(path, params = {}, { method = "GET", body } = {}) {
+/** Forget avatar URLs (after avatars were turned off). */
+export function clearAvatars() {
+  for (const k of Object.keys(avatarMap)) delete avatarMap[k];
+}
+
+// Requests that move branches. Change polling ignores results that overlap one, since git-tm
+// itself made that change (see poll() in main.js).
+let historyWrites = 0;
+let historyWriteSeq = 0;
+let ownFingerprint = null;
+/**
+ * { busy, seq, fingerprint }: busy while an apply or undo runs; seq changes whenever one starts or
+ * ends; fingerprint is the repository state right after git-tm's latest write.
+ */
+export const historyWriteState = () => ({ busy: historyWrites > 0, seq: historyWriteSeq, fingerprint: ownFingerprint });
+
+export async function api(path, params = {}, opts = {}) {
+  const writes = path === "edit/apply" || path === "edit/undo";
+  if (!writes) return request(path, params, opts);
+  historyWrites++;
+  historyWriteSeq++;
+  try {
+    const data = await request(path, params, opts);
+    try {
+      ownFingerprint = (await request("state")).fingerprint;
+    } catch {
+      /* the next poll may show the banner; harmless */
+    }
+    return data;
+  } finally {
+    historyWrites--;
+    historyWriteSeq++;
+  }
+}
+
+async function request(path, params = {}, { method = "GET", body } = {}) {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== "" && v !== false) qs.set(k, v === true ? "1" : String(v));
   }
   const query = qs.toString();
+  // Inside the VS Code extension there is no HTTP server: requests go to the extension host over postMessage.
+  const bridge = globalThis.gitTmBridge;
+  if (bridge && typeof bridge.request === "function") {
+    const res = await bridge.request({ method, path: `/api/${path}`, query, body });
+    const data = res?.data ?? {};
+    const status = res?.status ?? 500;
+    if (status !== 200) throw Object.assign(new Error(data.error || `Request failed (${status})`), { status, conflicts: data.conflicts });
+    if (data.avatars) Object.assign(avatarMap, data.avatars);
+    return data;
+  }
   const url = `/api/${path}${query ? `?${query}` : ""}`;
   let res;
   try {

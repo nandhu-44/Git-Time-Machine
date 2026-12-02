@@ -1,6 +1,6 @@
 export * from "./git.js";
-export { createServer, listen } from "./server.js";
-export type { ServerOptions } from "./server.js";
+export { createServer, createApiHandler, listen } from "./server.js";
+export type { ServerOptions, ApiHandler, ApiHandlerOptions, ApiRequest, ApiResponse } from "./server.js";
 export { planEdit, applyEdit, listBackups, undoEdit } from "./edit.js";
 export type { EditType, EditOptions, EditPlan, EditResult, EditBackup } from "./edit.js";
 export { createLayout, layout } from "./graph.js";

@@ -18,6 +18,8 @@ test("the main entry exposes the public API", () => {
   assert.equal(api.WORKTREE, "WORKTREE");
   assert.equal(api.openRepo, git.openRepo);
   assert.equal(api.createServer, server.createServer);
+  assert.equal(api.createApiHandler, server.createApiHandler);
+  assert.equal(typeof api.createApiHandler, "function");
   assert.equal(api.layout, graph.layout);
   assert.equal(api.planEdit, edit.planEdit);
 });

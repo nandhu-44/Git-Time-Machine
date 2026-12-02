@@ -18,12 +18,12 @@ const ACTION_KIND = {
   branch: "move",
 };
 
-function rescueCommands(hash) {
-  const s = short(hash);
+// Commands use the full hash: a 7-character one can match several objects in big repositories.
+export function rescueCommands(hash) {
   return [
-    { cmd: `git branch rescue-${s} ${s}`, note: "Create a new branch pointing at this commit (safest)" },
-    { cmd: `git cherry-pick ${s}`, note: "Apply this commit onto your current branch" },
-    { cmd: `git checkout ${s}`, note: "Inspect this commit in detached HEAD" },
+    { cmd: `git branch rescue-${short(hash)} ${hash}`, note: "Create a new branch pointing at this commit (safest)" },
+    { cmd: `git cherry-pick ${hash}`, note: "Apply this commit onto your current branch" },
+    { cmd: `git checkout ${hash}`, note: "Inspect this commit in detached HEAD" },
   ];
 }
 
@@ -147,7 +147,7 @@ export function createReflog(app) {
     drawFull();
   }
 
-  // Edits made in edit mode, with Undo, shown above the reflog when git-tm runs with --edit.
+  // Edits made in edit mode, with Undo, shown above the reflog while edit mode is on.
   // One element per load, moved into place on each redraw, so typing in the filter doesn't refetch it.
   let backupsEl = null;
   function backupsSlot() {
@@ -233,7 +233,7 @@ export function createReflog(app) {
     const entry = entries.find((x) => x.index === Number(item.dataset.index));
     if (!entry) return;
     const isHead = app.repo?.head && entry.hash === app.repo.head;
-    const rescueCmd = `git branch rescue-${short(entry.hash)} ${short(entry.hash)}`;
+    const rescueCmd = rescueCommands(entry.hash)[0].cmd;
     openContextMenu(e, [
       { label: "Open commit", icon: icons.file, onClick: () => app.navigate(`#/commit/${entry.hash}`) },
       !isHead && app.repo?.head ? { label: "Compare to HEAD", icon: icons.compare, onClick: () => app.navigate(`#/compare/${entry.hash}..HEAD`) } : null,

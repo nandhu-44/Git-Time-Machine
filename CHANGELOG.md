@@ -2,6 +2,24 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## Unreleased
+
+#### New
+- **VS Code extension:** Git Time Machine in an editor tab, from the Source Control title bar, the Command Palette, or *Open File History in Git Time Machine* on any file. It answers the page directly inside VS Code, with no local server or port, so it works over Remote SSH, WSL and Codespaces. It follows VS Code's light or dark theme. It is read-only unless `gitTm.enableEditMode` is on in your user settings.
+- **JavaScript API:** `createApiHandler(repo, options)` runs the JSON API without HTTP, the same handler `createServer()` uses.
+- The terminal shows the repository's remotes at startup, with any credentials in their URLs left out.
+- **Right-click menu in the Reflog view:** open a commit, compare it with HEAD, copy its SHA or the command to recover a lost commit.
+- **`e`** opens the Edit dialog for the selected commit in edit mode.
+
+#### Fixes
+- Recovery commands in the Reflog view use the full commit hash, so they can't match the wrong object in large repositories.
+- Keyboard shortcuts no longer act on the views behind an open Edit dialog.
+- *Expand all* switches to *Collapse all* once every file is open, and Compare refreshes after an edit.
+- No more "repository changed on disk" banner caused by git-tm's own edits when a background check overlapped them.
+
+#### Notes
+- git-tm keeps backups for your last 200 edits per repository and removes older ones automatically.
+
 ## v2.0.0: Edit mode
 
 _Released 2026-12-01_
