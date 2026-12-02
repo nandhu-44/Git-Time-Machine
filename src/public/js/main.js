@@ -387,6 +387,8 @@ function onKey(e) {
     return;
   }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  // A modal dialog (Edit) is open: its own buttons handle the keyboard, not the views behind it.
+  if (document.querySelector("dialog[open]")) return;
   if (pendingG) {
     pendingG = false;
     const to = { h: "#/", c: "#/compare", r: "#/reflog", i: "#/insights" }[e.key];

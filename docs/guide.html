@@ -204,7 +204,7 @@ git-tm --open</code></pre>
         <h3 id="edit-preview">Preview, then apply</h3>
         <p>Nothing changes until you press <strong>Apply</strong>. The preview shows the new timeline: which commits get new IDs, the file changes at the tip of the branch, and any branches or tags that will keep pointing at the old commits. If a drop or revert would conflict, you get the list of files and nothing changes.</p>
         <h3 id="edit-undo">Undo anything</h3>
-        <p>Before each edit, git-tm saves the branch's previous state under <code>refs/git-tm/backups/</code>. Press <strong>Undo</strong> in the toast after an edit, or use <strong>Edits by git-tm</strong> at the top of the Reflog view. If the branch has moved on since, <strong>Restore as branch</strong> brings the old timeline back as a new branch instead.</p>
+        <p>Before each edit, git-tm saves the branch's previous state under <code>refs/git-tm/backups/</code>. Press <strong>Undo</strong> in the toast after an edit, or use <strong>Edits by git-tm</strong> at the top of the Reflog view. If the branch has moved on since, <strong>Restore as branch</strong> brings the old timeline back as a new branch instead. Backups are kept for your last 200 edits in each repository; older ones are removed automatically.</p>
         <h3 id="edit-safety">Safety rules</h3>
         <ul>
           <li><strong>Local only.</strong> <code>--edit</code> refuses to start on anything but <code>127.0.0.1</code>, <code>localhost</code> or <code>::1</code>.</li>

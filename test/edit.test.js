@@ -423,3 +423,32 @@ test("edits that change nothing are refused instead of rewriting every later com
     fx.cleanup();
   }
 });
+
+test("the edit log keeps the newest 200 entries and removes only the oldest backups", async () => {
+  const fx = makeRepo();
+  try {
+    const repo = await openRepo(fx.root);
+    const dir = path.join(fx.root, ".git", "git-tm");
+    mkdirSync(dir, { recursive: true });
+    // 200 earlier edits, each with its backup ref.
+    const old = [];
+    for (let i = 0; i < 200; i++) {
+      const id = `1600000000${String(i).padStart(3, "0")}-a${String(i % 1000).padStart(3, "0")}`;
+      fx.git("update-ref", `refs/git-tm/backups/${id}`, fx.A);
+      old.push({ id, branch: "main", op: "reword", summary: "", oldTip: fx.A, newTip: fx.B, time: 1600000000 + i });
+    }
+    writeFileSync(path.join(dir, "edits.json"), JSON.stringify(old));
+    const { id } = await applyEdit(repo, await planEdit(repo, { type: "reword", commit: fx.C, message: "C: renamed" }));
+
+    const log = JSON.parse(readFileSync(path.join(dir, "edits.json"), "utf8"));
+    assert.equal(log.length, 200);
+    assert.equal(log[0].id, old[1].id, "the oldest entry was dropped");
+    assert.equal(log.at(-1).id, id);
+    const refs = fx.git("for-each-ref", "--format=%(refname:lstrip=3)", "refs/git-tm/backups/").split("\n");
+    assert.ok(!refs.includes(old[0].id), "its backup ref was removed");
+    assert.equal(refs.length, 200, "every logged entry keeps its backup");
+    assert.deepEqual(new Set(refs), new Set(log.map((e) => e.id)));
+  } finally {
+    fx.cleanup();
+  }
+});

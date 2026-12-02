@@ -142,7 +142,7 @@ Edit mode is built to be hard to regret:
 - **Your work stays safe.** Message, author and squash edits never touch your working tree. Drop and revert refuse if you have staged changes, and stop if anything conflicts, leaving everything as it was.
 - **Pushed commits** can be rewritten only after a clear warning: it means a force-push and a different history for everyone else. git-tm never pushes for you.
 
-Each edit is printed in the terminal with its backup id. Drop and revert need Git 2.40 or newer. Backups stay until you delete them (`git for-each-ref refs/git-tm/backups/` lists them, `git update-ref -d <ref>` removes one).
+Each edit is printed in the terminal with its backup id. Drop and revert need Git 2.40 or newer. git-tm keeps backups for your last 200 edits per repository and removes older ones automatically (`git for-each-ref refs/git-tm/backups/` lists them, `git update-ref -d <ref>` removes one).
 
 ## Use it from code
 
