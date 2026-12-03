@@ -2,7 +2,9 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
-## Unreleased
+## v2.3.0: Hide emails, file history fixes and VS Code theme
+
+_Released 2026-12-03_
 
 #### New
 - **Hide emails:** `--no-emails` on the command line, or the `gitTm.showEmails` setting in VS Code (on by default). Emails are replaced before they reach the page, so they don't show in History, commit details, Insights or blame. Emails written inside commit messages are still shown.
