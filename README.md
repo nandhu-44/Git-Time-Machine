@@ -155,7 +155,7 @@ Every commit gets an **Edit** button (and an *Edit commit* item when you right-c
 
 Without `--edit`, each commit's **Commands** button (or *Git commands…* when you right-click it) lists the same actions as ready-to-copy `git` commands, so git-tm itself stays read-only.
 
-![Edit mode previewing a reword: later commits get new IDs, with a warning that they are already pushed](docs/img/edit.jpg)
+![The Edit dialog: history edits (reword, change author or date, squash, drop, revert) and Git actions (check out, create branch, create tag, cherry-pick)](docs/img/edit.jpg)
 
 Edit mode is built to be hard to regret:
 

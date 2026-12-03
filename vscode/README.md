@@ -23,7 +23,7 @@ It runs next to your repository, so it works identically over **Remote SSH, WSL,
 
 By default Git Time Machine only reads your repository; each commit's **Commands** button gives you the `git` commands to switch to it, branch, tag or cherry-pick, which you can copy or type into a terminal. Turn on **`gitTm.enableEditMode`** in your user settings to reword, change the author or date, squash, drop or revert commits, and to check out, create branches and tags, or cherry-pick from Git Time Machine itself. Every edit is previewed first without touching your working tree, backed up under `refs/git-tm/backups/`, and can be undone in one click. A workspace's own `.vscode/settings.json` can never turn edit mode on.
 
-![Previewing an edit before applying it](https://git-time-machine.js.org/img/edit.jpg)
+![The Edit dialog with history edits and Git actions](https://git-time-machine.js.org/img/edit.jpg)
 
 ## Settings
 

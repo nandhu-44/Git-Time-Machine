@@ -128,8 +128,8 @@ git-tm --open</code></pre>
         <h2 id="browse">Browse and blame</h2>
         <p>The <strong>Files</strong> tab of a commit shows the repository exactly as it was at that commit. Open any folder or file; for a file, <strong>Blame</strong> shows which commit last changed each line, and <strong>History</strong> lists every commit that touched it, following renames.</p>
         <figure>
-          <img src="img/blame.jpg" width="1920" height="1140" loading="lazy" alt="A file viewed at an older commit with blame next to each line" />
-          <figcaption>A file at an earlier commit, with blame.</figcaption>
+          <img src="img/blame.jpg" width="1920" height="1140" loading="lazy" alt="A long source file with blame next to each line" />
+          <figcaption>A file at a commit, with blame next to each line.</figcaption>
         </figure>
 
         <h2 id="time-travel">Time travel</h2>
@@ -217,8 +217,8 @@ git-tm --open</code></pre>
         </ul>
         <p>Without <code>--edit</code>, the <strong>Commands</strong> button on a commit (also <em>Git commands…</em> in the right-click menu) lists the same actions as <code>git</code> commands to copy and run yourself.</p>
         <figure>
-          <img src="img/edit.jpg" width="1920" height="1140" loading="lazy" alt="Edit mode previewing a reword: later commits get new IDs, with a warning that they are already pushed" />
-          <figcaption>Previewing a reword on a pushed branch: nothing changes until you confirm and press Apply.</figcaption>
+          <img src="img/edit.jpg" width="1920" height="1140" loading="lazy" alt="The Edit dialog: history edits (reword, change author or date, squash, drop, revert) and Git actions (check out, create branch, create tag, cherry-pick)" />
+          <figcaption>The Edit dialog: pick a history edit or a Git action. Nothing changes until you have seen the preview and pressed Apply.</figcaption>
         </figure>
         <h3 id="edit-preview">Preview, then apply</h3>
         <p>Nothing changes until you press <strong>Apply</strong>. The preview shows the new timeline: which commits get new IDs, the file changes at the tip of the branch, and any branches or tags that will keep pointing at the old commits. If a drop or revert would conflict, you get the list of files and nothing changes.</p>
