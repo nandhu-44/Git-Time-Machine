@@ -210,7 +210,11 @@ git-tm --open</code></pre>
           <li><strong>Squash into parent</strong>: fold a commit into the one before it.</li>
           <li><strong>Drop</strong>: remove a commit and its changes; later commits are re-applied without it.</li>
           <li><strong>Revert</strong>: add a new commit that undoes one. Nothing is rewritten, so it is safe on pushed commits.</li>
+          <li><strong>Check out</strong>: switch your working tree to the commit, or to a branch that points at it. Refused if you have uncommitted changes.</li>
+          <li><strong>Create branch</strong> and <strong>Create tag</strong>: a new branch or (lightweight) tag at the commit. Nothing else moves.</li>
+          <li><strong>Cherry-pick</strong>: copy the commit onto the branch you're on, keeping its author and message, with a note of where it came from.</li>
         </ul>
+        <p>Without <code>--edit</code>, the <strong>Commands</strong> button on a commit (also <em>Git commands…</em> in the right-click menu) lists the same actions as <code>git</code> commands to copy and run yourself.</p>
         <figure>
           <img src="img/edit.jpg" width="1920" height="1140" loading="lazy" alt="Edit mode previewing a reword: later commits get new IDs, with a warning that they are already pushed" />
           <figcaption>Previewing a reword on a pushed branch: nothing changes until you confirm and press Apply.</figcaption>

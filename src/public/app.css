@@ -1435,6 +1435,7 @@ select,
 
 .file-tools {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
   padding: 4px 6px;
@@ -2795,6 +2796,12 @@ dialog.help .btn {
   gap: 3px;
 }
 
+.cmd-btns {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 .rescue-line {
   display: flex;
   align-items: center;
@@ -3115,6 +3122,21 @@ dialog.edit-dialog::backdrop {
   text-overflow: ellipsis;
   white-space: nowrap;
   flex: 1;
+}
+
+.edit-group {
+  margin: 4px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.edit-radios {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 
 .edit-ops {

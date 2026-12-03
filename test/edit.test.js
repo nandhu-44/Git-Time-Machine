@@ -452,3 +452,141 @@ test("the edit log keeps the newest 200 entries and removes only the oldest back
     fx.cleanup();
   }
 });
+
+// ------------------------------------------------------------------ git actions
+
+test("cherry-pick copies a commit onto the branch, keeps its author, and can be undone", { skip: !mergeTreeWorks && "needs git 2.40+" }, async () => {
+  const fx = makeRepo();
+  try {
+    fx.git("switch", "-q", "-c", "feat", fx.A);
+    const D = fx.commit("D: add h", { "h.txt": "h\n" });
+    fx.git("switch", "-q", "main");
+    const repo = await openRepo(fx.root);
+    const before = fx.git("rev-parse", "main");
+
+    await assert.rejects(planEdit(repo, { type: "cherry-pick", commit: fx.B }), /already on main/);
+    const plan = await planEdit(repo, { type: "cherry-pick", commit: D });
+    assert.equal(fx.git("rev-parse", "main"), before, "planning changes nothing");
+    assert.equal(plan.added.length, 1);
+    const res = await applyEdit(repo, plan);
+    assert.equal(fx.git("rev-parse", "main~1"), before, "added on top, nothing rewritten");
+    assert.equal(fx.git("show", "main:h.txt"), "h");
+    assert.equal(readFileSync(path.join(fx.root, "h.txt"), "utf8"), "h\n", "the checked-out working tree follows");
+    assert.match(fx.git("log", "-1", "--format=%B", "main"), new RegExp(`^D: add h\\n\\n\\(cherry picked from commit ${D}\\)$`));
+    assert.equal(fx.git("log", "-1", "--format=%an <%ae> %at", "main"), fx.git("log", "-1", "--format=%an <%ae> %at", D), "original author and date");
+
+    await assert.rejects(planEdit(repo, { type: "cherry-pick", commit: D }), /already on main/);
+    await undoEdit(repo, res.id);
+    assert.equal(fx.git("rev-parse", "main"), before);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test("a conflicting cherry-pick changes nothing and names the files", { skip: !mergeTreeWorks && "needs git 2.40+" }, async () => {
+  const fx = makeRepo();
+  try {
+    fx.git("switch", "-q", "-c", "feat", fx.A);
+    const X = fx.commit("X: change two differently", { "f.txt": "one\nzwei\nthree\n" });
+    fx.git("switch", "-q", "main");
+    const repo = await openRepo(fx.root);
+    const before = fx.git("rev-parse", "main");
+    await assert.rejects(planEdit(repo, { type: "cherry-pick", commit: X }), (err) => err.status === 409 && err.conflicts?.includes("f.txt"));
+    assert.equal(fx.git("rev-parse", "main"), before);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test("create branch and tag: only new names, nothing moves, undo deletes and redo recreates", async () => {
+  const fx = makeRepo();
+  try {
+    const repo = await openRepo(fx.root);
+    const main = fx.git("rev-parse", "main");
+    await assert.rejects(planEdit(repo, { type: "branch", commit: fx.B, name: "main" }), /already exists/);
+    await assert.rejects(planEdit(repo, { type: "branch", commit: fx.B, name: "bad..name" }), /Invalid branch name/);
+    await assert.rejects(planEdit(repo, { type: "branch", commit: fx.B, name: "  " }), /Give the new branch a name/);
+    await assert.rejects(planEdit(repo, { type: "tag", commit: fx.B, name: "-x" }), /Invalid tag name/);
+
+    const b = await applyEdit(repo, await planEdit(repo, { type: "branch", commit: fx.B, name: "topic/one" }));
+    assert.equal(fx.git("rev-parse", "topic/one"), fx.B);
+    const t = await applyEdit(repo, await planEdit(repo, { type: "tag", commit: fx.A, name: "v0.1" }));
+    assert.equal(fx.git("rev-parse", "refs/tags/v0.1"), fx.A);
+    assert.equal(fx.git("cat-file", "-t", "refs/tags/v0.1"), "commit", "a lightweight tag");
+    assert.equal(fx.git("rev-parse", "main"), main, "nothing else moved");
+
+    const list = await listBackups(repo);
+    assert.deepEqual(list.slice(0, 2).map((e) => [e.op, e.kind, e.label, e.canUndo]), [["tag", "create", "tag v0.1", true], ["branch", "create", "topic/one", true]]);
+
+    const u = await undoEdit(repo, t.id);
+    assert.equal(fx.git("tag", "--list", "v0.1"), "", "the tag is gone");
+    const redo = (await listBackups(repo)).find((e) => e.id === u.id);
+    assert.equal(redo.kind, "delete");
+    assert.equal(redo.canUndo, true);
+    await undoEdit(repo, u.id);
+    assert.equal(fx.git("rev-parse", "refs/tags/v0.1"), fx.A, "redo recreates it");
+
+    // A branch that moved on, or is checked out, isn't deleted.
+    fx.git("update-ref", "refs/heads/topic/one", fx.C);
+    await assert.rejects(undoEdit(repo, b.id), /has moved or is gone/);
+    fx.git("update-ref", "refs/heads/topic/one", fx.B);
+    fx.git("switch", "-q", "topic/one");
+    assert.equal((await listBackups(repo)).find((e) => e.id === b.id).canUndo, false);
+    await assert.rejects(undoEdit(repo, b.id), /is checked out/);
+    fx.git("switch", "-q", "main");
+    await undoEdit(repo, b.id);
+    assert.equal(fx.git("branch", "--list", "topic/one"), "");
+    await assert.rejects(undoEdit(repo, b.id, { newBranch: "x" }), /Only history edits/);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test("checkout switches to a branch or a detached commit, refuses uncommitted work, and can be undone", async () => {
+  const fx = makeRepo();
+  try {
+    fx.git("branch", "other", fx.B);
+    const repo = await openRepo(fx.root);
+    await assert.rejects(planEdit(repo, { type: "checkout", branch: "main" }), /already on main/);
+    await assert.rejects(planEdit(repo, { type: "checkout", branch: "nope" }), /No local branch/);
+
+    const toBranch = await planEdit(repo, { type: "checkout", branch: "other" });
+    assert.deepEqual(toBranch.from, { branch: "main", sha: fx.C });
+    const r1 = await applyEdit(repo, toBranch);
+    assert.equal(fx.git("symbolic-ref", "--short", "HEAD"), "other");
+    assert.equal(readFileSync(path.join(fx.root, "f.txt"), "utf8"), "one\nTWO\nthree\n");
+    await undoEdit(repo, r1.id);
+    assert.equal(fx.git("symbolic-ref", "--short", "HEAD"), "main");
+
+    const detach = await planEdit(repo, { type: "checkout", commit: fx.A });
+    assert.match(detach.warnings.join(" "), /detached HEAD/);
+    const r2 = await applyEdit(repo, detach);
+    assert.equal(fx.git("rev-parse", "HEAD"), fx.A);
+    assert.equal(spawnStatus(fx, ["symbolic-ref", "-q", "HEAD"]), 1, "detached");
+
+    // Uncommitted changes to tracked files: refused, before and at apply time.
+    writeFileSync(path.join(fx.root, "f.txt"), "edited\n");
+    await assert.rejects(planEdit(repo, { type: "checkout", branch: "other" }), /uncommitted changes/);
+    assert.equal((await listBackups(repo)).find((e) => e.id === r2.id).canUndo, true);
+    await assert.rejects(undoEdit(repo, r2.id), /uncommitted changes/);
+    fx.git("checkout", "--", "f.txt");
+    await undoEdit(repo, r2.id);
+    assert.equal(fx.git("symbolic-ref", "--short", "HEAD"), "main");
+
+    // HEAD moved between preview and apply.
+    const stale = await planEdit(repo, { type: "checkout", branch: "other" });
+    fx.git("switch", "-q", "--detach", fx.B);
+    await assert.rejects(applyEdit(repo, stale), /HEAD moved/);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+function spawnStatus(fx, args) {
+  try {
+    fx.git(...args);
+    return 0;
+  } catch (e) {
+    return e.status;
+  }
+}

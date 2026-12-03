@@ -17,7 +17,7 @@ const escAttr = (s) => String(s).replace(/[&<>"']/g, (c) => ATTR[c]);
  * @param {string} [o.initialQuery] search to open with, e.g. `path:src/app.js`
  * @param {string} [o.initialHash]  route hash to open with, e.g. `#/compare` or `#/commit/<sha>`
  */
-function renderWebviewHtml(indexHtml, { cspSource, nonce, assetBase, bridgeSrc, initialQuery = "", initialHash = "" }) {
+function renderWebviewHtml(indexHtml, { cspSource, nonce, assetBase, bridgeSrc, initialQuery = "", initialHash = "", root = "" }) {
   if (!/^[A-Za-z0-9+/=_-]{16,}$/.test(nonce)) throw new Error("renderWebviewHtml: the nonce must be at least 16 base64 characters");
   const base = assetBase.replace(/\/+$/, "");
   const csp = [
@@ -43,6 +43,7 @@ function renderWebviewHtml(indexHtml, { cspSource, nonce, assetBase, bridgeSrc, 
     `\n    <meta http-equiv="Content-Security-Policy" content="${escAttr(csp)}" />` +
     `\n    <meta name="git-tm-initial-query" content="${escAttr(initialQuery)}" />` +
     `\n    <meta name="git-tm-initial-hash" content="${escAttr(initialHash)}" />` +
+    `\n    <meta name="git-tm-root" content="${escAttr(root)}" />` +
     `\n    <script nonce="${nonce}" src="${escAttr(bridgeSrc)}"></script>`;
   if (!/<head>/i.test(out)) throw new Error("renderWebviewHtml: no <head> in index.html");
   // Right after <meta charset>, so the policy and the bridge come before any other script.
@@ -106,6 +107,63 @@ function isOpenFileMessage(msg) {
     !msg.path.includes("\0") &&
     (msg.line === undefined || (Number.isInteger(msg.line) && msg.line >= 1))
   );
+}
+
+/** A repository-relative path from the page: no NUL, not absolute, no ".." segment. */
+function isRelPath(p) {
+  return (
+    typeof p === "string" &&
+    p.length > 0 &&
+    p.length <= 4096 &&
+    !p.includes("\0") &&
+    !path.posix.isAbsolute(p) &&
+    !path.win32.isAbsolute(p) &&
+    !p.split(/[\\/]/).includes("..")
+  );
+}
+
+/** A revision from the page: "" (nothing / the empty tree) or a short ref-like string; git validates it. */
+const isRevArg = (r) => typeof r === "string" && r.length <= 256 && !r.startsWith("-") && !/[\0\s]/.test(r);
+
+const SAFE_WORD = /^[A-Za-z0-9._/@{}+-]+$/;
+const TERMINAL_SUBCOMMANDS = new Set(["switch", "tag", "cherry-pick", "revert", "branch"]);
+
+/**
+ * A git command the page may type into a terminal: plain words only (no quotes, $, ;, &, |, < >, `),
+ * so whatever shell the terminal runs, typing it can't do more than it says. It is never run for the user.
+ */
+function isTerminalCommand(msg) {
+  if (!msg || typeof msg !== "object" || msg.type !== "typeInTerminal" || typeof msg.cmd !== "string" || msg.cmd.length > 300) return false;
+  const words = msg.cmd.split(" ");
+  return words.length >= 3 && words[0] === "git" && TERMINAL_SUBCOMMANDS.has(words[1]) && words.slice(2).every((w) => SAFE_WORD.test(w));
+}
+
+/** Accept only well-formed "open this file's diff in VS Code" requests from the webview. */
+function isOpenDiffMessage(msg) {
+  return Boolean(
+    msg &&
+      typeof msg === "object" &&
+      msg.type === "openDiff" &&
+      isRelPath(msg.path) &&
+      (msg.oldPath === undefined || msg.oldPath === null || isRelPath(msg.oldPath)) &&
+      isRevArg(msg.from) &&
+      isRevArg(msg.to) &&
+      msg.to !== "" &&
+      (msg.status === undefined || /^[AMDRCTU?]$/.test(msg.status)),
+  );
+}
+
+/**
+ * What each side of a native diff shows, as { rev, path } (rev "" means empty, rev "file" means the
+ * file on disk). Added and untracked files have an empty left side, deleted ones an empty right side,
+ * and renames show the old path on the left.
+ */
+function diffSides({ from, to, path: p, oldPath, status }, { worktree = "WORKTREE" } = {}) {
+  const added = status === "A" || status === "?";
+  const deleted = status === "D";
+  const left = { rev: added ? "" : from || "", path: oldPath || p };
+  const right = deleted ? { rev: "", path: p } : to === worktree ? { rev: "file", path: p } : { rev: to, path: p };
+  return { left, right };
 }
 
 /** Resolve a repository-relative path and return null if it escapes the repository root. */
@@ -217,6 +275,9 @@ function resolveRepoFileReal(repoRoot, relPath) {
 }
 
 module.exports = {
+  isTerminalCommand,
+  isOpenDiffMessage,
+  diffSides,
   repoRelativePath,
   escapeMarkdown,
   HOVER_COMMANDS,

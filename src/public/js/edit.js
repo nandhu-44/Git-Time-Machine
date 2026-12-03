@@ -5,15 +5,25 @@
 import { api, html, $, short, toast, relTime, fullDate, errorBox, loading, shownEmail } from "./ui.js";
 
 const OPS = {
-  reword: { label: "Reword", desc: "Change the commit message." },
-  author: { label: "Change author", desc: "Change who wrote it, or when." },
-  date: { label: "Change date", desc: "Change when this commit was authored." },
-  squash: { label: "Squash into parent", desc: "Fold this commit into the one before it." },
-  drop: { label: "Drop", desc: "Remove this commit and its changes." },
-  revert: { label: "Revert", desc: "Add a new commit that undoes this one. Nothing is rewritten." },
+  reword: { label: "Reword", desc: "Change the commit message.", group: "history" },
+  author: { label: "Change author", desc: "Change who wrote it, or when.", group: "history" },
+  date: { label: "Change date", desc: "Change when this commit was authored.", group: "history" },
+  squash: { label: "Squash into parent", desc: "Fold this commit into the one before it.", group: "history" },
+  drop: { label: "Drop", desc: "Remove this commit and its changes.", group: "history" },
+  revert: { label: "Revert", desc: "Add a new commit that undoes this one. Nothing is rewritten.", group: "history" },
+  checkout: { label: "Check out", desc: "Switch your working tree to this commit or a branch at it.", group: "git" },
+  branch: { label: "Create branch", desc: "Start a new branch at this commit.", group: "git" },
+  tag: { label: "Create tag", desc: "Put a tag on this commit.", group: "git" },
+  "cherry-pick": { label: "Cherry-pick", desc: "Copy this commit onto the branch you're on.", group: "git" },
 };
+const GROUPS = [
+  ["history", "Change history"],
+  ["git", "Git"],
+];
 
-const TREE_CHANGING = new Set(["drop", "revert"]);
+const TREE_CHANGING = new Set(["drop", "revert", "cherry-pick"]);
+/** Edits that add on top or only touch refs/HEAD: they never rewrite pushed history. */
+const NOT_REWRITING = new Set(["revert", "cherry-pick", "branch", "tag", "checkout"]);
 const STATUS = { A: "added", D: "deleted", M: "modified", R: "renamed", C: "copied", T: "modified" };
 
 function gitAtLeast(version, major, minor) {
@@ -22,9 +32,19 @@ function gitAtLeast(version, major, minor) {
 }
 
 /** Why an edit can't be used on this commit, or "" if it can. */
-export function disabledReason(op, commit, { gitVersion, branches }) {
-  if (!branches.length) return "Not on a local branch";
+export function disabledReason(op, commit, { gitVersion, branches, currentBranch = null, bare = false }) {
   const parents = commit.parents.length;
+  if (op === "branch" || op === "tag") return "";
+  if (op === "checkout") return bare ? "Bare repository" : "";
+  if (op === "cherry-pick") {
+    if (!currentBranch) return "HEAD is detached";
+    if (branches.includes(currentBranch)) return `Already on ${currentBranch}`;
+    if (parents === 0) return "The first commit";
+    if (parents > 1) return "Merge commit";
+    if (!gitAtLeast(gitVersion, 2, 40)) return "Needs Git 2.40+";
+    return "";
+  }
+  if (!branches.length) return "Not on a local branch";
   if ((op === "squash" || op === "drop" || op === "revert") && parents === 0) return "The first commit";
   if ((op === "squash" || op === "drop" || op === "revert") && parents > 1) return "Merge commit";
   if (TREE_CHANGING.has(op) && !gitAtLeast(gitVersion, 2, 40)) return "Needs Git 2.40+";
@@ -97,20 +117,24 @@ export async function openEdit(app, commit) {
   }
 
   function branchPicker() {
+    if (OPS[s.op].group !== "history") return "";
     if (s.branches.length <= 1) return s.branch ? html`<p class="muted small">On branch <strong>${s.branch}</strong></p>` : "";
     return html`<label class="edit-field"><span>Branch to change</span>
       <select data-field="branch">${s.branches.map((b) => html`<option value="${b}" ${b === s.branch ? "selected" : ""}>${b}</option>`)}</select></label>`;
   }
 
   function drawChoose() {
-    const ctx = { gitVersion: app.repo.gitVersion, branches: s.branches };
+    const ctx = { gitVersion: app.repo.gitVersion, branches: s.branches, currentBranch: app.repo.branch, bare: app.repo.bare };
     dlg.innerHTML = String(html`
       ${header("Edit commit")}
-      <div class="edit-ops">${Object.entries(OPS).map(([op, o]) => {
-        const why = disabledReason(op, commit, ctx);
-        return html`<button class="edit-op" data-op="${op}" ${why ? "disabled" : ""}>
-          <strong>${o.label}</strong><span>${why || o.desc}</span></button>`;
-      })}</div>
+      ${GROUPS.map(([g, title]) => html`<h3 class="edit-group">${title}</h3>
+        <div class="edit-ops">${Object.entries(OPS)
+          .filter(([, o]) => o.group === g)
+          .map(([op, o]) => {
+            const why = disabledReason(op, commit, ctx);
+            return html`<button class="edit-op" data-op="${op}" ${why ? "disabled" : ""}>
+              <strong>${o.label}</strong><span>${why || o.desc}</span></button>`;
+          })}</div>`)}
       <p class="muted small">You'll see a preview of the new timeline before anything changes, and every edit can be undone.</p>
       <div class="edit-actions"><button class="btn" data-act="close">Cancel</button></div>`);
   }
@@ -132,6 +156,18 @@ export async function openEdit(app, commit) {
       body = html`<p>This removes <strong>${commit.subject}</strong> and its changes from the branch. Later commits are kept and re-applied without it.</p>`;
     } else if (s.op === "revert") {
       body = html`<p>This adds a new commit on top of the branch that undoes <strong>${commit.subject}</strong>. Existing commits stay exactly as they are, so it's safe even if they're already pushed.</p>`;
+    } else if (s.op === "branch" || s.op === "tag") {
+      body = html`<label class="edit-field"><span>${s.op === "branch" ? "Branch name" : "Tag name"}</span>
+          <input data-field="name" value="${f.name ?? ""}" placeholder="${s.op === "branch" ? "feature/my-change" : "v1.2.3"}" autocomplete="off" spellcheck="false" /></label>
+        <p class="muted small">At <strong>${commit.subject}</strong>. Nothing else changes${s.op === "tag" ? ", and the tag stays on your machine until you push it" : ""}.</p>`;
+    } else if (s.op === "checkout") {
+      const choices = checkoutChoices();
+      body = html`${choices.length > 1
+          ? html`<div class="edit-radios">${choices.map((c) => html`<label class="edit-check"><input type="radio" name="checkout-target" data-field="target" value="${c.value}" ${f.target === c.value ? "checked" : ""} /> ${c.label}</label>`)}</div>`
+          : html`<p>${choices[0].label}</p>`}
+        <p class="muted small">Your working tree changes to match. If you have uncommitted changes, git-tm refuses, so nothing can be lost.</p>`;
+    } else if (s.op === "cherry-pick") {
+      body = html`<p>This adds a copy of <strong>${commit.subject}</strong> on top of <strong>${app.repo.branch}</strong>. Its author and message are kept, with a note of the commit it came from. Nothing is rewritten, so it's safe on pushed branches.</p>`;
     }
     dlg.innerHTML = String(html`
       ${header(OPS[s.op].label)}
@@ -144,6 +180,15 @@ export async function openEdit(app, commit) {
         <button class="btn btn-primary" data-act="preview" ${s.busy ? "disabled" : ""}>${s.busy ? "Working…" : "Preview"}</button>
       </div>`);
     $("textarea, input:not([type=checkbox])", dlg)?.focus();
+  }
+
+  /** Where a checkout can go: a local branch at this commit (other than the current one), or a detached HEAD. */
+  function checkoutChoices() {
+    const branches = (commit.refs || []).filter((r) => r.type === "branch" || (r.type === "head" && r.name !== app.repo.branch)).map((r) => r.name);
+    return [
+      ...branches.map((b) => ({ value: `branch:${b}`, label: html`Switch to branch <strong>${b}</strong>` })),
+      { value: "detach", label: html`Detached HEAD at <strong>${short(commit.hash)}</strong>` },
+    ];
   }
 
   function timelineRows(plan) {
@@ -161,17 +206,21 @@ export async function openEdit(app, commit) {
 
   function drawPreview(files) {
     const p = s.preview.plan;
-    const pushed = p.pushed.length > 0 && p.type !== "revert";
-    const fileNote = files === null
+    const pushed = p.pushed.length > 0 && !NOT_REWRITING.has(p.type);
+    const rows = timelineRows(p);
+    const filesTitle = p.type === "checkout" ? "Files that change in your working tree" : `Files at the tip of ${p.branch}`;
+    const fileNote = files === "none"
+      ? ""
+      : files === null
       ? html`<span class="muted small">Loading file changes…</span>`
       : files.files.length
         ? html`<div class="edit-files">${files.files.slice(0, 12).map((f) => html`<div><span class="status status-${STATUS[f.status] || "modified"}">${f.status}</span><code>${f.path}</code><span class="add">+${f.additions}</span><span class="del">−${f.deletions}</span></div>`)}${files.files.length > 12 ? html`<div class="muted small">and ${files.files.length - 12} more</div>` : ""}</div>`
         : html`<p class="muted small">No file changes: only commit details change, so your working tree isn't touched.</p>`;
     dlg.innerHTML = String(html`
-      ${header("Preview the new timeline")}
+      ${header(OPS[s.op]?.group === "git" ? "Preview" : "Preview the new timeline")}
       <p class="edit-summary">${p.summary}</p>
-      <ul class="edit-timeline">${timelineRows(p)}</ul>
-      <h3 class="edit-sub">Files at the tip of ${p.branch}</h3>
+      ${rows.length ? html`<ul class="edit-timeline">${rows}</ul>` : ""}
+      ${files === "none" ? "" : html`<h3 class="edit-sub">${filesTitle}</h3>`}
       ${fileNote}
       ${p.warnings.filter((w) => !w.startsWith("Paradox")).map((w) => html`<p class="edit-warn">${w}</p>`)}
       ${pushed ? html`<div class="edit-danger">
@@ -198,6 +247,7 @@ export async function openEdit(app, commit) {
       // With emails hidden the page only has a placeholder token: start empty, and an empty field keeps the real one.
       s.fields = { name: commit.author, email: shownEmail(commit.email), changeDate: op === "date", date: local };
     }
+    if (op === "checkout") s.fields.target = checkoutChoices()[0].value;
     if (op === "squash") {
       try {
         const parent = (await api("commit", { rev: commit.parents[0] })).commit;
@@ -214,6 +264,10 @@ export async function openEdit(app, commit) {
   function readFields() {
     for (const el of dlg.querySelectorAll("[data-field]")) {
       const k = el.dataset.field;
+      if (el.type === "radio") {
+        if (el.checked) s.fields[k] = el.value;
+        continue;
+      }
       if (k === "branch") s.branch = el.value;
       else if (k === "confirm") s.confirmed = el.checked;
       else s.fields[k] = el.type === "checkbox" ? el.checked : el.value;
@@ -224,6 +278,19 @@ export async function openEdit(app, commit) {
     readFields();
     const f = s.fields;
     const body = { op: s.op === "date" ? "author" : s.op, commit: commit.hash, branch: s.branch };
+    if (OPS[s.op].group === "git") {
+      // Git actions name their own branch: the one receiving a cherry-pick, or the one to switch to.
+      delete body.branch;
+      if (s.op === "cherry-pick") body.branch = app.repo.branch;
+      if (s.op === "checkout" && f.target?.startsWith("branch:")) body.branch = f.target.slice(7);
+      if (s.op === "branch" || s.op === "tag") {
+        body.name = (f.name || "").trim();
+        if (!body.name) {
+          s.error = new Error(`Give the new ${s.op} a name`);
+          return drawForm();
+        }
+      }
+    }
     if (s.op === "reword" || s.op === "squash") body.message = f.message;
     if (s.op === "author" || s.op === "date") {
       // Change date sends only the date; the server keeps the name and email. An empty email keeps the original.
@@ -248,8 +315,14 @@ export async function openEdit(app, commit) {
       s.confirmed = false;
       s.busy = false;
       s.step = "preview";
-      drawPreview(null);
       const p = s.preview.plan;
+      if (!p.oldTip || p.oldTip === p.newTip) {
+        // A new branch or tag (or a checkout that keeps the same commit): no files change.
+        s.files = "none";
+        drawPreview("none");
+        return;
+      }
+      drawPreview(null);
       const files = await api("files", { from: p.oldTip, to: p.newTip }).catch(() => ({ files: [] }));
       if (s.step === "preview" && s.preview?.plan === p) drawPreview(files);
       s.files = files;
@@ -270,12 +343,22 @@ export async function openEdit(app, commit) {
       const res = await api("edit/apply", {}, { method: "POST", body: { token: s.preview.token, allowPushed: s.confirmed } });
       dlg.close();
       await app.afterEdit();
-      toast(p.type === "revert" ? "Revert commit added" : "History rewritten. A backup was saved.", "success", 8000, {
+      const done = {
+        revert: "Revert commit added",
+        "cherry-pick": `Copied onto ${p.branch}`,
+        branch: `Branch ${p.name} created`,
+        tag: `Tag ${p.name} created`,
+        checkout: p.to?.branch ? `Switched to ${p.to.branch}` : "Checked out with a detached HEAD",
+      }[p.type];
+      toast(done || "History rewritten. A backup was saved.", "success", 8000, {
         label: "Undo",
         onClick: () => undo(app, res.id),
       });
-      // Show the commit that took this one's place.
-      const replacement = p.rewritten.find((r) => r.old === commit.hash)?.new || (p.type === "revert" ? p.newTip : null);
+      // Show the commit that took this one's place, the new copy, or the commit itself.
+      const replacement =
+        p.rewritten.find((r) => r.old === commit.hash)?.new ||
+        (p.type === "revert" || p.type === "cherry-pick" ? p.newTip : null) ||
+        (OPS[p.type]?.group === "git" ? commit.hash : null);
       app.navigate(replacement ? `#/commit/${replacement}` : "#/");
     } catch (err) {
       s.busy = false;
@@ -333,7 +416,7 @@ export function mountBackups(container, app) {
             <span class="edit-backup-sum">${cleanSummary(b)}</span>
           </div>
           <div class="edit-backup-meta muted small" title="${fullDate(b.time)}">
-            <span>${b.branch}</span>
+            <span>${b.label || b.branch || "HEAD"}</span>
             <span>·</span>
             <span>${relTime(b.time)}</span>
             ${b.oldTip && b.newTip ? html`<span>·</span>
@@ -350,7 +433,9 @@ export function mountBackups(container, app) {
                   <input name="branch" value="restore/${b.branch}-${b.id.slice(-4)}" aria-label="New branch name" autocomplete="off" />
                   <button class="btn btn-sm btn-primary">Create</button>
                   <button type="button" class="btn btn-sm btn-ghost" data-restore-cancel>Cancel</button></form>`
-              : html`<button class="btn btn-sm btn-ghost" data-restore-open="${b.id}" title="${b.branch} has moved on — restore the old tip as a new branch">Restore as branch…</button>`}
+              : (b.kind || "move") === "move"
+                ? html`<button class="btn btn-sm btn-ghost" data-restore-open="${b.id}" title="${b.branch} has moved on — restore the old tip as a new branch">Restore as branch…</button>`
+                : html`<span class="muted small" title="Things changed since, so this can't be undone in place">Changed since</span>`}
         </div></li>`)}</ul>`);
   }
 

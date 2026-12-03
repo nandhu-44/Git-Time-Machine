@@ -15,11 +15,13 @@ Explore your repository's history without leaving the editor: interactive commit
 - **File history:** right-click any file in the Explorer or an editor and choose *Open File History in Git Time Machine*.
 - **Command Palette:** *Git Time Machine: Open Git Time Machine*.
 
+Inside, **Open diff** on any changed file opens it in VS Code's own side-by-side diff editor. The view updates as soon as VS Code's Git sees a change, and open tabs come back after VS Code restarts.
+
 It runs next to your repository, so it works identically over **Remote SSH, WSL, Dev Containers, and Codespaces** — no local server and no open port.
 
 ## Read-only unless you opt in
 
-By default Git Time Machine only reads your repository. Turn on **`gitTm.enableEditMode`** in your user settings to reword, change the author or date, squash, drop, or revert commits. Every edit is previewed first without touching your working tree, backed up under `refs/git-tm/backups/`, and can be undone in one click. A workspace's own `.vscode/settings.json` can never turn edit mode on.
+By default Git Time Machine only reads your repository; each commit's **Commands** button gives you the `git` commands to switch to it, branch, tag or cherry-pick, which you can copy or type into a terminal. Turn on **`gitTm.enableEditMode`** in your user settings to reword, change the author or date, squash, drop or revert commits, and to check out, create branches and tags, or cherry-pick from Git Time Machine itself. Every edit is previewed first without touching your working tree, backed up under `refs/git-tm/backups/`, and can be undone in one click. A workspace's own `.vscode/settings.json` can never turn edit mode on.
 
 ![Previewing an edit before applying it](https://git-time-machine.js.org/img/edit.jpg)
 

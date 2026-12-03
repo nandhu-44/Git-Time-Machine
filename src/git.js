@@ -393,25 +393,29 @@ class Repo {
   async commit(rev) {
     const hash = await this.resolve(rev);
     if (hash === WORKTREE) return this.worktreeCommit();
-    return this.cache.get(`commit:${hash}`, async () => {
-      const out = await this.run(["show", "-s", "--decorate=full", "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%D%x00%B", hash]);
-      const [h, parents, an, ae, at, cn, ce, ct, refs, ...body] = out.split(FS);
-      const message = body.join("").replace(/\s+$/, "");
-      const nl = message.indexOf("\n");
-      return {
-        hash: h,
-        parents: parents ? parents.split(" ") : [],
-        author: an,
-        email: ae,
-        date: Number(at),
-        committer: cn,
-        committerEmail: ce,
-        commitDate: Number(ct),
-        refs: parseDecorations(refs),
-        subject: nl === -1 ? message : message.slice(0, nl),
-        body: nl === -1 ? "" : message.slice(nl + 1).replace(/^\n+/, ""),
-      };
-    });
+    // The commit itself never changes, so it is cached; the branches and tags on it can, so they are read each time.
+    const [c, refs] = await Promise.all([
+      this.cache.get(`commit:${hash}`, async () => {
+        const out = await this.run(["show", "-s", "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%B", hash]);
+        const [h, parents, an, ae, at, cn, ce, ct, ...body] = out.split(FS);
+        const message = body.join("").replace(/\s+$/, "");
+        const nl = message.indexOf("\n");
+        return {
+          hash: h,
+          parents: parents ? parents.split(" ") : [],
+          author: an,
+          email: ae,
+          date: Number(at),
+          committer: cn,
+          committerEmail: ce,
+          commitDate: Number(ct),
+          subject: nl === -1 ? message : message.slice(0, nl),
+          body: nl === -1 ? "" : message.slice(nl + 1).replace(/^\n+/, ""),
+        };
+      }),
+      this.run(["log", "-1", "--no-walk", "--decorate=full", "--format=%D", hash]),
+    ]);
+    return { ...c, refs: parseDecorations(refs.trim()) };
   }
 
   async worktreeCommit() {

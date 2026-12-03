@@ -20,8 +20,24 @@
       window.dispatchEvent(new CustomEvent("gtm-navigate", { detail: String(msg.hash ?? "") }));
     } else if (msg.type === "refresh") {
       window.dispatchEvent(new Event("gtm-refresh"));
+    } else if (msg.type === "changed") {
+      window.dispatchEvent(new Event("gtm-changed")); // VS Code's Git saw the repository change
+    } else if (msg.type === "live") {
+      window.dispatchEvent(new Event("gtm-live")); // changes will be pushed, so polling can slow down
     }
   });
+
+  // Remember the repository and view, so VS Code can bring this tab back after a restart.
+  const rootMeta = document.querySelector('meta[name="git-tm-root"]');
+  const persist = () => {
+    try {
+      vscode.setState({ root: rootMeta ? rootMeta.getAttribute("content") : "", hash: location.hash });
+    } catch {
+      /* state is a convenience */
+    }
+  };
+  persist();
+  window.addEventListener("hashchange", persist);
 
   const queryMeta = document.querySelector('meta[name="git-tm-initial-query"]');
   const hashMeta = document.querySelector('meta[name="git-tm-initial-hash"]');
@@ -38,6 +54,14 @@
     /** The page has its listeners: queued File History / navigation messages can be sent now. */
     ready() {
       vscode.postMessage({ type: "ready" });
+    },
+    /** Open one file of a comparison in VS Code's diff editor. */
+    openDiff({ from, to, path, oldPath, status }) {
+      vscode.postMessage({ type: "openDiff", from: from || "", to, path, ...(oldPath ? { oldPath } : {}), ...(status ? { status } : {}) });
+    },
+    /** Type a git command into a terminal for this repository, without running it. */
+    typeInTerminal(cmd) {
+      vscode.postMessage({ type: "typeInTerminal", cmd: String(cmd) });
     },
     openFile(path, line) {
       vscode.postMessage({ type: "openFile", path, ...(Number.isInteger(line) ? { line } : {}) });

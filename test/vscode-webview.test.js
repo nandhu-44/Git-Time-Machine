@@ -54,6 +54,8 @@ test("every script carries the nonce, and the bridge loads before the app", () =
   assert.ok(out.indexOf("webview-bridge.js") < out.indexOf("js/main.js"));
   assert.ok(out.indexOf("Content-Security-Policy") < out.indexOf("<script"), "policy before any script");
   assert.ok(out.includes('content="path:&quot;docs/a b.md&quot;"'), "initial query is escaped into a meta tag");
+  const withRoot = renderWebviewHtml(index, { ...opts, root: '/work/my "repo"' });
+  assert.ok(withRoot.includes('<meta name="git-tm-root" content="/work/my &quot;repo&quot;" />'), "the repository root is escaped too (restoring the tab needs it)");
   assert.ok(out.includes('name="git-tm-initial-hash" content="#/compare"'), "initial hash is embedded in a meta tag");
 });
 
@@ -148,4 +150,31 @@ test("edit mode honours user settings (merged with remote machine settings), nev
   assert.equal(isEditModeEnabled({ workspaceLanguageValue: true, workspaceFolderLanguageValue: true }), false);
   assert.equal(isEditModeEnabled({ workspaceFolderValue: true }), false);
   assert.equal(isEditModeEnabled({ globalValue: false, workspaceValue: true, workspaceFolderValue: true }), false);
+});
+
+test("open-diff requests are validated, and each side of the diff is chosen from the change", async () => {
+  const { isOpenDiffMessage, diffSides } = require("../vscode/webview-html.cjs");
+  const ok = { type: "openDiff", from: "a".repeat(40), to: "b".repeat(40), path: "src/app.js", status: "M" };
+  assert.equal(isOpenDiffMessage(ok), true);
+  assert.equal(isOpenDiffMessage({ ...ok, from: "" }), true, "a root commit has no parent");
+  assert.equal(isOpenDiffMessage({ ...ok, to: "WORKTREE", status: "?" }), true);
+  for (const bad of [
+    { ...ok, type: "openFile" },
+    { ...ok, path: "../secret" },
+    { ...ok, path: "/etc/passwd" },
+    { ...ok, path: "C:\\\\x" },
+    { ...ok, path: "" },
+    { ...ok, oldPath: "../x" },
+    { ...ok, from: "--output=/tmp/x" },
+    { ...ok, to: "" },
+    { ...ok, to: "a b" },
+    { ...ok, status: "MM" },
+  ]) {
+    assert.equal(isOpenDiffMessage(bad), false, JSON.stringify(bad));
+  }
+  assert.deepEqual(diffSides({ from: "p", to: "c", path: "b.js", oldPath: "a.js", status: "R" }), { left: { rev: "p", path: "a.js" }, right: { rev: "c", path: "b.js" } });
+  assert.deepEqual(diffSides({ from: "p", to: "c", path: "n.js", status: "A" }).left, { rev: "", path: "n.js" });
+  assert.deepEqual(diffSides({ from: "p", to: "c", path: "d.js", status: "D" }).right, { rev: "", path: "d.js" });
+  assert.deepEqual(diffSides({ from: "HEAD", to: "WORKTREE", path: "w.js", status: "M" }).right, { rev: "file", path: "w.js" }, "the working tree side is the real file");
+  assert.deepEqual(diffSides({ from: "", to: "c", path: "r.js", status: "M" }).left, { rev: "", path: "r.js" }, "root commit: empty left side");
 });

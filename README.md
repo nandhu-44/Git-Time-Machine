@@ -150,6 +150,9 @@ Every commit gets an **Edit** button (and an *Edit commit* item when you right-c
 - **Squash** a commit into its parent
 - **Drop** a commit and its changes
 - **Revert** a commit: adds a new commit that undoes it, without rewriting anything
+- **Check out** a commit or a branch at it, **create a branch** or **tag** there, or **cherry-pick** it onto the branch you're on
+
+Without `--edit`, each commit's **Commands** button (or *Git commands…* when you right-click it) lists the same actions as ready-to-copy `git` commands, so git-tm itself stays read-only.
 
 ![Edit mode previewing a reword: later commits get new IDs, with a warning that they are already pushed](docs/img/edit.jpg)
 

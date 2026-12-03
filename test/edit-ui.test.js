@@ -25,3 +25,18 @@ test("drop and revert need git 2.40, and nothing works off a local branch", () =
   assert.equal(disabledReason("reword", commit(1), old), "");
   assert.equal(disabledReason("reword", commit(1), { ...ctx, branches: [] }), "Not on a local branch");
 });
+
+test("Git actions: create branch/tag always work, checkout needs a working tree, cherry-pick needs another branch", () => {
+  const commit = (parents) => ({ parents: Array.from({ length: parents }, (_, i) => `p${i}`) });
+  const ctx = { gitVersion: "2.43.0", branches: ["feat"], currentBranch: "main" };
+  assert.equal(disabledReason("branch", commit(0), { ...ctx, branches: [] }), "", "even on a commit no local branch has");
+  assert.equal(disabledReason("tag", commit(2), ctx), "");
+  assert.equal(disabledReason("checkout", commit(1), ctx), "");
+  assert.equal(disabledReason("checkout", commit(1), { ...ctx, bare: true }), "Bare repository");
+  assert.equal(disabledReason("cherry-pick", commit(1), ctx), "");
+  assert.equal(disabledReason("cherry-pick", commit(1), { ...ctx, branches: ["main"] }), "Already on main");
+  assert.equal(disabledReason("cherry-pick", commit(1), { ...ctx, currentBranch: null }), "HEAD is detached");
+  assert.equal(disabledReason("cherry-pick", commit(2), ctx), "Merge commit");
+  assert.equal(disabledReason("cherry-pick", commit(0), ctx), "The first commit");
+  assert.equal(disabledReason("cherry-pick", commit(1), { ...ctx, gitVersion: "2.39.0" }), "Needs Git 2.40+");
+});

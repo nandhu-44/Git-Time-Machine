@@ -2,6 +2,22 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## Unreleased
+
+#### New
+- **Git actions in edit mode:** *Check out* a commit or a branch at it, *Create branch*, *Create tag* and *Cherry-pick* onto the branch you're on. Like the history edits, each is previewed, backed up and undoable from the toast or *Edits by git-tm*. Checkout is refused while tracked files have changes.
+- **Commands** on every commit (and *Git commands…* in the right-click menu): the same actions as `git` commands to copy, so read-only mode stays read-only. In VS Code a command can also be typed into a terminal for the repository; it only runs when you press Enter.
+- **VS Code:**
+  - *Open diff* opens a changed file in VS Code's own diff editor (the working tree side is the real, editable file).
+  - The view refreshes as soon as VS Code's Git reports a change, with slower polling only as a fallback.
+  - Git Time Machine tabs come back after VS Code restarts.
+
+#### Fixes
+- A commit's branch and tag badges no longer go stale after branches or tags change (the commit was cached together with them).
+
+#### Notes
+- Extension tests now run inside a real VS Code in CI.
+
 ## v2.3.0: Hide emails, file history fixes and VS Code theme
 
 _Released 2026-12-03_

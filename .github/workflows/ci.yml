@@ -43,3 +43,17 @@ jobs:
           name: vsix
           path: git-tm-*.vsix
           if-no-files-found: error
+
+  vscode-e2e:
+    name: VS Code extension in VS Code
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # The test runner downloads VS Code; it's installed for this job only, not added to package.json.
+      - run: npm install --no-save --no-package-lock @vscode/test-electron@3.1.0
+      - run: xvfb-run -a node vscode/e2e/run.mjs
+

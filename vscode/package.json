@@ -38,7 +38,8 @@
   ],
   "main": "./extension.cjs",
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:gitTm"
   ],
   "capabilities": {
     "untrustedWorkspaces": {

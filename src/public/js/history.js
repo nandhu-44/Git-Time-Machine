@@ -4,6 +4,7 @@ import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, pl
 import { createLayout, layout, rowSvg, LANE_W } from "./graph.js";
 import { renderDetail } from "./detail.js";
 import { openEdit } from "./edit.js";
+import { openCommands } from "./commands.js";
 
 const ROW_H = 34;
 const PAGE = 400;
@@ -315,6 +316,7 @@ export function createHistory(app) {
       "sep",
       { label: `Copy SHA (${short(c.hash)})`, icon: icons.copy, onClick: () => copyText(c.hash, "Commit SHA copied") },
       { label: "Copy subject", icon: icons.copy, onClick: () => copyText(c.subject, "Subject copied") },
+      { label: "Git commands…", icon: icons.copy, onClick: () => openCommands(app, c) },
       app.repo?.edit ? "sep" : null,
       app.repo?.edit
         ? {

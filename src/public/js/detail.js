@@ -4,6 +4,7 @@ import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, by
 import { mountChanges } from "./diff.js";
 import { detectLanguage, highlightLine } from "./highlight.js";
 import { openEdit } from "./edit.js";
+import { openCommands } from "./commands.js";
 
 const enc = (p) => p.split("/").map(encodeURIComponent).join("/");
 
@@ -71,7 +72,8 @@ export function renderDetail(pane, app, hash, initial = {}) {
             <button class="btn btn-sm" data-act="travel" data-which="to" title="Pick this as the destination of a time travel">Travel to here</button>`}
           ${!isWt && app.repo.head && c.hash !== app.repo.head ? html`<a class="btn btn-sm btn-ghost" href="#/compare/${c.hash}..HEAD" title="From this commit to where you are now">To HEAD</a>` : ""}
           ${!isWt && app.repo.changes ? html`<a class="btn btn-sm btn-ghost" href="#/compare/${c.hash}..${WORKTREE}" title="From this commit to your uncommitted working tree">To working tree</a>` : ""}
-          ${!isWt && app.repo.edit ? html`<button class="btn btn-sm btn-edit" data-act="edit" title="Reword, change author or date, squash, drop or revert this commit">Edit</button>` : ""}
+          ${isWt ? "" : html`<button class="btn btn-sm btn-ghost" data-act="commands" title="Git commands for this commit: switch to it, branch, tag, cherry-pick, revert">${raw(icons.copy)} Commands</button>`}
+          ${!isWt && app.repo.edit ? html`<button class="btn btn-sm btn-edit" data-act="edit" title="Reword, change author or date, squash, drop or revert this commit, or check out, branch, tag or cherry-pick">Edit</button>` : ""}
         </div>
       </div>
       <div class="detail-tabs" role="tablist">
@@ -227,6 +229,8 @@ export function renderDetail(pane, app, hash, initial = {}) {
         return app.views.history.travelPick(t.dataset.which, commit);
       case "edit":
         return openEdit(app, commit);
+      case "commands":
+        return openCommands(app, commit);
       case "copy":
         return copyText(commit.hash, "Commit id copied");
       case "blame":

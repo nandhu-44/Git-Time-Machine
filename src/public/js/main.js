@@ -466,9 +466,16 @@ async function boot() {
   app.views.insights = createInsights(app);
   route();
 
-  setInterval(poll, 3000);
+  let pollTimer = setInterval(poll, 3000);
   poll();
   document.addEventListener("visibilitychange", poll);
+  // VS Code extension: its Git integration reports changes as they happen, so check right away and
+  // keep the timer only as a slow fallback.
+  window.addEventListener("gtm-changed", () => poll());
+  window.addEventListener("gtm-live", () => {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(poll, 15000);
+  });
 
   // VS Code extension: open filtered (File History), jump to a view/commit, retarget an open panel, or pick up changed settings.
   const applyQuery = (q) => {

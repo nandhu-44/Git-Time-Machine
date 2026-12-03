@@ -267,3 +267,20 @@ test("git() allowExit returns listed exit codes with stdout instead of failing",
   // Without allowExit nothing changes for existing callers.
   assert.equal(typeof (await git(fx.repo, ["rev-parse", "HEAD"])), "string");
 });
+
+test("a commit's branches and tags are fresh even though the commit itself is cached", async () => {
+  const { makeFixture } = await import("./fixture.js");
+  const { rmSync } = await import("node:fs");
+  const fx = makeFixture();
+  try {
+    const repo = await openRepo(fx.repo);
+    const head = (await repo.commit("HEAD")).hash;
+    assert.ok(!(await repo.commit(head)).refs.some((r) => r.name === "fresh-branch"));
+    fx.git("branch", "fresh-branch", head);
+    assert.ok((await repo.commit(head)).refs.some((r) => r.type === "branch" && r.name === "fresh-branch"), "new branch shows up");
+    fx.git("branch", "-D", "fresh-branch");
+    assert.ok(!(await repo.commit(head)).refs.some((r) => r.name === "fresh-branch"), "and goes away");
+  } finally {
+    rmSync(fx.dir, { recursive: true, force: true });
+  }
+});

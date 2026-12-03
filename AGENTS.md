@@ -21,7 +21,7 @@ Browser (`api()` in `src/public/js/ui.js`) -> HTTP route (`src/server.js`) -> `R
 - `src/public/` — Vanilla ESM frontend (`app.css`, `index.html`, `js/{main,history,compare,detail,diff,highlight,graph,reflog,insights,edit,ui}.js`).
 - `test/` — `node:test` suites using throwaway git repos from `test/fixture.js`.
 - `docs/` — Static GitHub Pages site (`git-time-machine.js.org`).
-- `vscode/` — VS Code extension (not in the npm package). `extension.cjs` serves `src/public` in a webview and answers its API calls over `postMessage` with `createApiHandler()`; `webview-bridge.js` is the page side; `webview-html.cjs` rewrites asset URLs and adds the webview CSP; `build-vsix.mjs` packages `git-tm-<version>.vsix` with the root version. Released from the same tag as npm.
+- `vscode/` — VS Code extension (not in the npm package). `vscode/e2e/` runs the extension inside a real VS Code in CI (`@vscode/test-electron`, installed only in that job). `extension.cjs` serves `src/public` in a webview and answers its API calls over `postMessage` with `createApiHandler()`; `webview-bridge.js` is the page side; `webview-html.cjs` rewrites asset URLs and adds the webview CSP; `build-vsix.mjs` packages `git-tm-<version>.vsix` with the root version. Released from the same tag as npm.
 
 ## Non-Negotiable Rules
 
