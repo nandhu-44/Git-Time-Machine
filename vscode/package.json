@@ -173,6 +173,11 @@
           "scope": "machine",
           "markdownDescription": "Allow changing history: reword, change author or date, squash, drop and revert. Every edit is previewed first, backed up under `refs/git-tm/backups/` and can be undone. Off by default, so Git Time Machine stays read-only. Only user (or remote machine) settings can turn it on, never a workspace's own settings."
         },
+        "gitTm.showEmails": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show author and committer email addresses. Turn off to hide them, for example when sharing your screen. Emails written inside commit messages are still shown."
+        },
         "gitTm.avatars": {
           "type": "boolean",
           "default": true,

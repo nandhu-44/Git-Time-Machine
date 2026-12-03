@@ -2,6 +2,24 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## Unreleased
+
+#### New
+- **Hide emails:** `--no-emails` on the command line, or the `gitTm.showEmails` setting in VS Code (on by default). Emails are replaced before they reach the page, so they don't show in History, commit details, Insights or blame. Emails written inside commit messages are still shown.
+- **`file:` search** shows one file's history and follows renames (`path:` doesn't follow them).
+
+#### Fixes
+- **History on a file in a commit's Changes tab** now works. A second click handler was clearing the filter the button had just set.
+- **History buttons** close the open commit, so the filtered list is visible in narrow editors where the commit covered it.
+- **VS Code:**
+  - *Open File History* reaches a panel that's still loading.
+  - It finds the right file when the path goes through a symlink or the drive letter's case differs.
+  - It works when a diff or the Git Time Machine tab has focus.
+  - It follows renames.
+- **VS Code look:**
+  - The panel uses VS Code's theme colours and fonts, without the extra side padding VS Code adds by default.
+  - The file viewer's toolbar wraps instead of squeezing the line count.
+
 ## v2.2.1: VS Code extension display name
 
 _Released 2026-12-02_

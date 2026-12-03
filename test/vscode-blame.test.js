@@ -82,3 +82,28 @@ test("inline blame is off by default", () => {
   const manifest = JSON.parse(readFileSync(new URL("../vscode/package.json", import.meta.url), "utf8"));
   assert.equal(manifest.contributes.configuration.properties["gitTm.inlineBlame"].default, false);
 });
+
+test("file paths are matched to the repository by real path (symlinks, Windows drive case)", (t) => {
+  const { repoRelativePath } = require("../vscode/webview-html.cjs");
+  const dir = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), "git-tm-rel-")));
+  try {
+    const root = path.join(dir, "repo");
+    mkdirSync(path.join(root, "src"), { recursive: true });
+    writeFileSync(path.join(root, "src", "a.js"), "x");
+    assert.equal(repoRelativePath(root, path.join(root, "src", "a.js")), "src/a.js");
+    assert.equal(repoRelativePath(root, root), null);
+    assert.equal(repoRelativePath(root, path.join(dir, "elsewhere.js")), null);
+    try {
+      symlinkSync(root, path.join(dir, "link"), "junction");
+    } catch {
+      t.diagnostic("symlinks not available; skipped the link case");
+      return;
+    }
+    // The workspace was opened through a link; git reports the real root.
+    assert.equal(repoRelativePath(root, path.join(dir, "link", "src", "a.js")), "src/a.js");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  // Windows compares drive letters and paths case-insensitively (VS Code says c:\\, git says C:/).
+  assert.equal(repoRelativePath("C:\\\\work\\\\repo", "c:\\\\work\\\\repo\\\\src\\\\a.js", path.win32), "src/a.js");
+});

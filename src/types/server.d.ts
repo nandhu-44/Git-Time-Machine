@@ -4,6 +4,8 @@ import type { Repo } from "./git.js";
 export interface ServerOptions {
   /** Load author avatars from GitHub and Gravatar. Default true. */
   avatars?: boolean;
+  /** Include author and committer emails. When false they are replaced by stable "hidden:<hash>" tokens. Default true. */
+  emails?: boolean;
   /** The host you will listen on. For loopback hosts, requests for other host names are rejected. Default "127.0.0.1". */
   host?: string;
   /** Enable edit mode: the /api/edit/* routes that change history. Only allowed with a loopback host. Default false. */
@@ -17,6 +19,8 @@ export interface ServerOptions {
 export interface ApiHandlerOptions {
   /** Include avatar URLs in responses. Default true. */
   avatars?: boolean;
+  /** Include author and committer emails. When false they are replaced by stable "hidden:<hash>" tokens. Default true. */
+  emails?: boolean;
   /** Enable the /api/edit/* routes. The caller decides who can reach the handler. Default false. */
   edit?: boolean;
   /** Error message for edit routes while edit mode is off. */

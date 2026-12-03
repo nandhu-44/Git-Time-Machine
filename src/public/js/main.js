@@ -1,5 +1,6 @@
 import { api, html, raw, $, $$, icons, toast, storage, copyText, openContextMenu, clearAvatars, historyWriteState, WORKTREE } from "./ui.js";
 import { createHistory } from "./history.js";
+import { parseQuery, filterToQuery } from "./query.js";
 import { createCompare } from "./compare.js";
 import { createReflog } from "./reflog.js";
 import { createInsights } from "./insights.js";
@@ -22,6 +23,12 @@ const app = {
     app.views.history.reload();
     if (app.current !== "history" || location.hash.startsWith("#/commit/")) app.navigate("#/");
     closeSidebar();
+  },
+
+  /** Show one file's history (following renames). Closes the open commit, which can cover the list. */
+  showFileHistory(path) {
+    app.setFilter({ path, follow: true });
+    if (location.hash.startsWith("#/commit/")) app.navigate("#/");
   },
 
   setFilter(filter) {
@@ -55,35 +62,6 @@ const app = {
 };
 
 // ------------------------------------------------------------------ search
-
-function parseQuery(q) {
-  const f = {};
-  const rest = [];
-  for (const m of q.matchAll(/(\w+):("[^"]*"|\S+)|("[^"]*"|\S+)/g)) {
-    if (m[1]) {
-      const key = m[1].toLowerCase();
-      const val = m[2].replace(/^"|"$/g, "");
-      if (key === "author") f.author = val;
-      else if (key === "path" || key === "file") f.path = val;
-      else if (key === "code" || key === "s") f.code = val;
-      else rest.push(m[0]);
-    } else {
-      rest.push(m[3].replace(/^"|"$/g, ""));
-    }
-  }
-  if (rest.length) f.message = rest.join(" ");
-  return f;
-}
-
-function filterToQuery(f) {
-  const quote = (v) => (/\s/.test(v) ? `"${v}"` : v);
-  const parts = [];
-  if (f.author) parts.push(`author:${quote(f.author)}`);
-  if (f.path) parts.push(`path:${quote(f.path)}`);
-  if (f.code) parts.push(`code:${quote(f.code)}`);
-  if (f.message) parts.push(f.message);
-  return parts.join(" ");
-}
 
 async function onSearch(e) {
   e.preventDefault();
@@ -518,6 +496,7 @@ async function boot() {
       toast(err.message, "error");
     }
   });
+  globalThis.gitTmBridge?.ready?.();
 }
 
 boot();

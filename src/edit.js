@@ -179,7 +179,9 @@ async function checkedOutElsewhere(repo, branch) {
 
 /**
  * Work out an edit without changing anything.
- * op: { type, commit, branch?, message?, author?: { name, email, date? } }
+ * op: { type, commit, branch?, message?, author?: { name?, email?, date? } }
+ *   For "author", a missing name or email keeps the commit's own (so a date-only change, or a UI
+ *   that hides emails, never has to send the address).
  *   date is Unix seconds; the original time zone offset is kept.
  */
 export async function planEdit(repo, op = {}) {
@@ -257,8 +259,8 @@ export async function planEdit(repo, op = {}) {
     plan.summary = `Reword "${tc.subject}" on ${branch}.`;
   } else if (type === "author") {
     const a = op.author || {};
-    const name = checkIdentityPart(a.name, "name");
-    const email = checkIdentityPart(a.email, "email");
+    const name = a.name === undefined ? tc.author.name : checkIdentityPart(a.name, "name");
+    const email = a.email === undefined ? tc.author.email : checkIdentityPart(a.email, "email");
     let date = tc.author.date;
     if (a.date !== undefined && a.date !== null && a.date !== "") {
       const secs = Number(a.date);

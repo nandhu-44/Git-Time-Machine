@@ -1,6 +1,6 @@
 // Insights: activity heatmap, weekly rhythm, contributors.
 
-import { api, html, raw, $, avatar, dayDate, relTime, plural, loading, errorBox, empty } from "./ui.js";
+import { api, html, raw, $, avatar, dayDate, relTime, plural, loading, errorBox, empty, shownEmail } from "./ui.js";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -119,9 +119,9 @@ export function createInsights(app) {
         <section class="card">
           <header><h2>Contributors</h2><span class="muted small">${d.contributorCount > d.contributors.length ? `top ${d.contributors.length} of ${d.contributorCount}` : ""}</span></header>
           <div class="people-list">${d.contributors.map(
-            (p) => html`<button class="person-row" data-author="${p.email || p.name}" title="Show commits by ${p.name}">
+            (p) => html`<button class="person-row" data-author="${shownEmail(p.email) || p.name}" title="Show commits by ${p.name}">
               ${avatar(p.name, p.email, 28)}
-              <span class="pr-main"><span class="pr-name">${p.name}</span><span class="muted small">${p.email} · ${dayDate(p.first)} – ${dayDate(p.last)}</span></span>
+              <span class="pr-main"><span class="pr-name">${p.name}</span><span class="muted small">${shownEmail(p.email) ? html`${p.email} · ` : ""}${dayDate(p.first)} – ${dayDate(p.last)}</span></span>
               <span class="pr-bar"><i style="width:${((p.commits / top) * 100).toFixed(1)}%"></i></span>
               <span class="pr-count">${p.commits.toLocaleString()}</span>
             </button>`,

@@ -30,6 +30,7 @@ By default Git Time Machine only reads your repository. Turn on **`gitTm.enableE
 | `gitTm.showStatusBarItem` | `true` | Show the **Git TM** launch button in the bottom-left Status Bar |
 | `gitTm.inlineBlame` | `false` | Show subtle inline Git blame on the active editor line with hover links |
 | `gitTm.enableEditMode` | `false` | Allow changing history (user or remote-machine settings only) |
+| `gitTm.showEmails` | `true` | Show author and committer emails (turn off when sharing your screen) |
 | `gitTm.avatars` | `true` | Show author avatars from GitHub and Gravatar |
 
 ## Requirements

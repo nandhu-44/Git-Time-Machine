@@ -95,6 +95,7 @@ git-tm --open</code></pre>
               <tr><td><code>--host &lt;address&gt;</code></td><td>Interface to bind. Default <code>127.0.0.1</code>, so only your machine can connect.</td></tr>
               <tr><td><code>-o, --open</code></td><td>Open the browser once the server is running.</td></tr>
               <tr><td><code>--no-avatars</code></td><td>Do not load author pictures from GitHub or Gravatar; initials are shown instead.</td></tr>
+              <tr><td><code>--no-emails</code></td><td>Hide author and committer email addresses, for example when sharing your screen. They are replaced before they reach the page; emails written inside commit messages are still shown.</td></tr>
               <tr><td><code>--edit</code></td><td>Allow changing history: reword, change author or date, squash, drop and revert. Off by default; see <a href="#edit-mode">Edit mode</a>.</td></tr>
               <tr><td><code>-v, --version</code></td><td>Print the version.</td></tr>
               <tr><td><code>-h, --help</code></td><td>Print help.</td></tr>
@@ -183,7 +184,8 @@ git-tm --open</code></pre>
             <tbody>
               <tr><td><code>fix login</code></td><td>Commits whose message contains the text (case-insensitive)</td></tr>
               <tr><td><code>author:ada</code></td><td>Commits by an author, matching name or email</td></tr>
-              <tr><td><code>path:src/app.js</code></td><td>Commits that touched a file or folder (a file's <strong>History</strong> button also follows renames)</td></tr>
+              <tr><td><code>path:src/app.js</code></td><td>Commits that touched a file or folder</td></tr>
+              <tr><td><code>file:src/app.js</code></td><td>One file's history, following renames (what a file's <strong>History</strong> button uses)</td></tr>
               <tr><td><code>code:parseConfig</code></td><td>Commits that added or removed a string (<code>git log -S</code>)</td></tr>
               <tr><td><code>a1b2c3d</code></td><td>Jumps straight to a commit</td></tr>
             </tbody>

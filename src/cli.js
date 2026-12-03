@@ -34,6 +34,7 @@ ${c.bold("Options")}
       --host <address>  Interface to bind ${c.dim("(default 127.0.0.1)")}
   -o, --open            Open the browser once the server is running
       --no-avatars      Do not load author avatars from GitHub / Gravatar
+      --no-emails       Hide author and committer email addresses
       --edit            Allow changing history: reword, squash, drop, revert ${c.dim("(off by default)")}
   -v, --version         Print the version
   -h, --help            Print this help
@@ -62,6 +63,7 @@ function parse() {
         open: { type: "boolean", short: "o", default: false },
         "no-open": { type: "boolean", default: false }, // accepted for compatibility; opening is now opt-in
         "no-avatars": { type: "boolean", default: false },
+        "no-emails": { type: "boolean", default: false },
         edit: { type: "boolean", default: false },
         version: { type: "boolean", short: "v", default: false },
         help: { type: "boolean", short: "h", default: false },
@@ -164,7 +166,7 @@ async function main() {
     }
   };
 
-  let server = createServer(repo, { avatars: !values["no-avatars"], host: values.host, edit: values.edit, onEdit, onLog });
+  let server = createServer(repo, { avatars: !values["no-avatars"], emails: !values["no-emails"], host: values.host, edit: values.edit, onEdit, onLog });
   let actual;
   try {
     actual = await listen(server, port, values.host);
@@ -237,7 +239,7 @@ async function main() {
         old.closeAllConnections?.();
       });
       repo = nextRepo;
-      server = createServer(repo, { avatars: !values["no-avatars"], host: values.host, edit: values.edit, onEdit, onLog });
+      server = createServer(repo, { avatars: !values["no-avatars"], emails: !values["no-emails"], host: values.host, edit: values.edit, onEdit, onLog });
       await listenAgain(server, actual, values.host);
       log(c.green("reload "), `restarted server on ${c.cyan(url)}`, c.dim(` (${Math.round(performance.now() - t0)} ms)`));
     } catch (err) {

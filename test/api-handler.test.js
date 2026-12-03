@@ -86,3 +86,43 @@ test("onLog is called once per request, and not for state polling", async () => 
   await api.handle({ path: "/api/commit", query: { rev: "nope" } });
   assert.deepEqual(log, ["200 /api/repo", "404 /api/commit"]);
 });
+
+test("emails: false replaces every author and committer email, and keeps avatars matched", async () => {
+  const shown = createApiHandler(repo, { avatars: true });
+  const hidden = createApiHandler(repo, { avatars: true, emails: false });
+  assert.equal((await hidden.handle({ path: "/api/repo" })).data.emails, false);
+  assert.equal((await shown.handle({ path: "/api/repo" })).data.emails, true);
+  for (const [path, query] of [
+    ["/api/history", { limit: "20" }],
+    ["/api/commit", { rev: "HEAD" }],
+    ["/api/reflog", {}],
+    ["/api/insights", {}],
+    ["/api/blame", { rev: "HEAD", path: "src/greeting.txt" }],
+    ["/api/range", { from: "HEAD~2", to: "HEAD" }],
+  ]) {
+    const a = await shown.handle({ path, query });
+    const b = await hidden.handle({ path, query });
+    assert.equal(b.status, 200, `${path}: ${JSON.stringify(b.data).slice(0, 120)}`);
+    assert.equal(a.status, 200, path);
+    const text = JSON.stringify(b.data);
+    assert.doesNotMatch(text, /ada@example\.com/i, `${path} leaks an email`);
+    if (/ada@example\.com/.test(JSON.stringify(a.data))) assert.match(text, /hidden:[0-9a-f]{12}/, path);
+    // Avatar keys use the same tokens as the commits, so pictures still line up.
+    for (const key of Object.keys(b.data.avatars || {})) assert.match(key, /^hidden:[0-9a-f]{12}$/, path);
+  }
+  const c1 = (await hidden.handle({ path: "/api/commit", query: { rev: "HEAD" } })).data.commit;
+  const c2 = (await hidden.handle({ path: "/api/commit", query: { rev: "HEAD" } })).data.commit;
+  assert.equal(c1.email, c2.email, "tokens are stable");
+});
+
+test("with emails hidden, a date-only edit keeps the real author email", async () => {
+  const api = createApiHandler(repo, { edit: true, emails: false });
+  const before = fx.git("log", "-1", "--format=%an <%ae>", "main");
+  const preview = await api.handle({ method: "POST", path: "/api/edit/preview", body: { op: "author", commit: "main", author: { date: 1600000000 } } });
+  assert.equal(preview.status, 200, JSON.stringify(preview.data));
+  const applied = await api.handle({ method: "POST", path: "/api/edit/apply", body: { token: preview.data.token } });
+  assert.equal(applied.status, 200, JSON.stringify(applied.data));
+  assert.equal(fx.git("log", "-1", "--format=%an <%ae>", "main"), before, "name and email unchanged");
+  assert.equal(fx.git("log", "-1", "--format=%at", "main"), "1600000000");
+  await api.handle({ method: "POST", path: "/api/edit/undo", body: { id: applied.data.id } });
+});

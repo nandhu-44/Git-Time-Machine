@@ -62,9 +62,9 @@ test("a weak or missing nonce is refused", () => {
   assert.throws(() => renderWebviewHtml(index, { ...opts, nonce: `abc" onload="x${"a".repeat(20)}` }), /nonce/);
 });
 
-test("file history queries use forward slashes and quote paths with spaces", () => {
-  assert.equal(fileHistoryQuery("src\\app.js"), "path:src/app.js");
-  assert.equal(fileHistoryQuery("docs/a b.md"), 'path:"docs/a b.md"');
+test("file history queries follow renames, use forward slashes and quote paths with spaces", () => {
+  assert.equal(fileHistoryQuery("src\\app.js"), "file:src/app.js");
+  assert.equal(fileHistoryQuery("docs/a b.md"), 'file:"docs/a b.md"');
 });
 
 test("only well-formed API requests from the page are accepted", () => {

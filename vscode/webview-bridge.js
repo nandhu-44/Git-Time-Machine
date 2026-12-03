@@ -3,6 +3,8 @@
 (() => {
   "use strict";
   const vscode = acquireVsCodeApi();
+  // Lets app.css blend into VS Code (theme colours and fonts) instead of the standalone site look.
+  document.documentElement.classList.add("in-vscode");
   const pending = new Map();
   let nextId = 1;
 
@@ -32,6 +34,10 @@
         pending.set(id, resolve);
         vscode.postMessage({ type: "request", id, method, path, query, body });
       });
+    },
+    /** The page has its listeners: queued File History / navigation messages can be sent now. */
+    ready() {
+      vscode.postMessage({ type: "ready" });
     },
     openFile(path, line) {
       vscode.postMessage({ type: "openFile", path, ...(Number.isInteger(line) ? { line } : {}) });

@@ -165,6 +165,8 @@ html,
 body {
   height: 100%;
   margin: 0;
+  /* VS Code webviews add body { padding: 0 20px } by default. */
+  padding: 0;
 }
 
 body {
@@ -1658,6 +1660,7 @@ mark.del {
 
 .file-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
@@ -3453,3 +3456,74 @@ dialog.edit-dialog::backdrop {
     padding: 16px;
   }
 }
+
+/* ------------------------------------------------------------------ inside VS Code */
+/* The webview bridge adds .in-vscode. Blend into the editor: VS Code's theme colours, fonts and
+   flatter panels, instead of the standalone site's own palette and dotted background. */
+
+.file-bar > .muted {
+  white-space: nowrap;
+}
+
+/* :root.in-vscode[data-theme] outranks :root[data-theme="dark"|"light"]; the plain form (same
+   specificity as the prefers-color-scheme rule, but later) covers pages without a saved theme. */
+:root.in-vscode,
+:root.in-vscode[data-theme] {
+  --font: var(--vscode-font-family, ui-sans-serif, system-ui, sans-serif);
+  --mono: var(--vscode-editor-font-family, ui-monospace, monospace);
+  --bg: var(--vscode-editor-background);
+  --bg-panel: var(--vscode-editor-background);
+  --bg-elev: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  --bg-hover: var(--vscode-list-hoverBackground);
+  --bg-active: var(--vscode-list-inactiveSelectionBackground, var(--vscode-list-hoverBackground));
+  --border: var(--vscode-panel-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.25)));
+  --border-strong: var(--vscode-input-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.4)));
+  --text: var(--vscode-foreground);
+  --text-2: var(--vscode-foreground);
+  --muted: var(--vscode-descriptionForeground);
+  --bg-dots: transparent;
+  --bg-glow: transparent;
+  --shadow: none;
+  --radius: 4px;
+  --radius-sm: 3px;
+  --top-h: 44px;
+  --gutter: 6px;
+}
+
+html.in-vscode body {
+  font-size: var(--vscode-font-size, 13px);
+  background-image: none;
+}
+
+/* The editor tab already names the extension; keep the logo as the home link. */
+html.in-vscode .brand-name {
+  display: none;
+}
+
+html.in-vscode .tabs a {
+  border-radius: var(--radius-sm);
+}
+
+html.in-vscode .search {
+  height: 28px;
+  border-radius: 2px;
+  background: var(--vscode-input-background, var(--bg-panel));
+  border-color: var(--vscode-input-border, var(--border));
+}
+
+html.in-vscode .search input {
+  color: var(--vscode-input-foreground, var(--text));
+}
+
+html.in-vscode .search:focus-within,
+html.in-vscode :focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+
+/* VS Code styles every <code> and <kbd>; keep ours. */
+html.in-vscode code {
+  color: inherit;
+}
+

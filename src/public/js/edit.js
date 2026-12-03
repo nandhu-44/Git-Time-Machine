@@ -2,7 +2,7 @@
 // The server does all the work and the safety checks; this module only collects input and
 // shows what will happen before anything changes.
 
-import { api, html, $, short, toast, relTime, fullDate, errorBox, loading } from "./ui.js";
+import { api, html, $, short, toast, relTime, fullDate, errorBox, loading, shownEmail } from "./ui.js";
 
 const OPS = {
   reword: { label: "Reword", desc: "Change the commit message." },
@@ -123,7 +123,7 @@ export async function openEdit(app, commit) {
         <textarea data-field="message" rows="8" spellcheck="true">${f.message ?? ""}</textarea></label>`;
     } else if (s.op === "author") {
       body = html`<label class="edit-field"><span>Name</span><input data-field="name" value="${f.name ?? ""}" autocomplete="off" /></label>
-        <label class="edit-field"><span>Email</span><input data-field="email" value="${f.email ?? ""}" autocomplete="off" /></label>
+        <label class="edit-field"><span>Email</span><input data-field="email" value="${f.email ?? ""}" autocomplete="off" ${shownEmail(commit.email) ? "" : html`placeholder="Unchanged (emails are hidden)"`} /></label>
         <label class="edit-check"><input type="checkbox" data-field="changeDate" ${f.changeDate ? "checked" : ""} /> Change the date too</label>
         ${f.changeDate ? html`<label class="edit-field"><span>Date</span><input type="datetime-local" data-field="date" value="${f.date ?? ""}" step="1" /></label>` : ""}`;
     } else if (s.op === "date") {
@@ -195,7 +195,8 @@ export async function openEdit(app, commit) {
     if (op === "author" || op === "date") {
       const d = new Date(commit.date * 1000);
       const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
-      s.fields = { name: commit.author, email: commit.email, changeDate: op === "date", date: local };
+      // With emails hidden the page only has a placeholder token: start empty, and an empty field keeps the real one.
+      s.fields = { name: commit.author, email: shownEmail(commit.email), changeDate: op === "date", date: local };
     }
     if (op === "squash") {
       try {
@@ -225,7 +226,8 @@ export async function openEdit(app, commit) {
     const body = { op: s.op === "date" ? "author" : s.op, commit: commit.hash, branch: s.branch };
     if (s.op === "reword" || s.op === "squash") body.message = f.message;
     if (s.op === "author" || s.op === "date") {
-      body.author = { name: f.name, email: f.email };
+      // Change date sends only the date; the server keeps the name and email. An empty email keeps the original.
+      body.author = s.op === "date" ? {} : { name: f.name, ...(f.email ? { email: f.email } : {}) };
       if ((s.op === "date" || f.changeDate) && f.date) {
         const t = new Date(f.date).getTime();
         if (Number.isNaN(t)) {

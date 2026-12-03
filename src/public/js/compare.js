@@ -281,7 +281,7 @@ export function createCompare(app) {
       to: target,
       note: travel.index < travel.path.length ? `at step ${travel.index} of ${travel.path.length}` : "",
       onOpenFile: (p) => app.navigate(`#/commit/${target}/files/${p.split("/").map(encodeURIComponent).join("/")}`),
-      onFileHistory: (p) => app.setFilter({ path: p, follow: true }),
+      onFileHistory: (p) => app.showFileHistory(p),
     });
   }
 
@@ -350,7 +350,7 @@ export function createCompare(app) {
           from: diffFrom,
           to: to.hash,
           onOpenFile: wt ? null : (p) => app.navigate(`#/commit/${to.hash}/files/${p.split("/").map(encodeURIComponent).join("/")}`),
-          onFileHistory: (p) => app.setFilter({ path: p, follow: true }),
+          onFileHistory: (p) => app.showFileHistory(p),
         });
       }
     } catch (err) {

@@ -50,10 +50,32 @@ function renderWebviewHtml(indexHtml, { cspSource, nonce, assetBase, bridgeSrc, 
   return out;
 }
 
-/** The search for one file's history, quoted when the path has spaces. */
+/** The search for one file's history (following renames), quoted when the path has spaces. */
 function fileHistoryQuery(relPath) {
   const p = relPath.split("\\").join("/");
-  return /\s/.test(p) ? `path:"${p}"` : `path:${p}`;
+  return /\s/.test(p) ? `file:"${p}"` : `file:${p}`;
+}
+
+/** realpath that falls back to path.resolve for paths that don't exist (yet). */
+function realOrResolved(p, pathMod = path) {
+  try {
+    return fs.realpathSync.native(p);
+  } catch {
+    return pathMod.resolve(p);
+  }
+}
+
+/**
+ * `file` relative to `root` with forward slashes, comparing real paths so symlinks (macOS /tmp →
+ * /private/tmp, a workspace opened through a link) and Windows drive-letter case don't matter.
+ * Returns null when the file is outside the repository or is the root itself.
+ */
+function repoRelativePath(root, file, pathMod = path) {
+  const r = realOrResolved(root, pathMod);
+  const f = realOrResolved(file, pathMod);
+  const rel = pathMod.relative(r, f);
+  if (!rel || rel.startsWith("..") || pathMod.isAbsolute(rel)) return null;
+  return rel.split(pathMod.sep).join("/");
 }
 
 const METHODS = new Set(["GET", "POST"]);
@@ -195,6 +217,7 @@ function resolveRepoFileReal(repoRoot, relPath) {
 }
 
 module.exports = {
+  repoRelativePath,
   escapeMarkdown,
   HOVER_COMMANDS,
   inlineBlameHoverMarkdown,
