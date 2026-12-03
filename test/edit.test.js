@@ -35,6 +35,7 @@ function makeRepo() {
   git("config", "user.name", "Ada Lovelace");
   git("config", "user.email", "ada@example.com");
   git("config", "commit.gpgsign", "false");
+  git("config", "core.autocrlf", "false");
   const A = commit("A: add f", { "f.txt": "one\ntwo\nthree\n" });
   const B = commit("B: change two", { "f.txt": "one\nTWO\nthree\n" });
   const C = commit("C: add g", { "g.txt": "g\n" });
