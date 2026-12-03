@@ -107,7 +107,8 @@ git-tm --open</code></pre>
         <p>The History view lists commits newest first with a graph of branch lanes and merges. Badges show the current branch, other local branches, remote branches and tags. Merge commits are drawn as hollow dots, and <code>HEAD</code> has a ring.</p>
         <ul>
           <li><strong>All branches or one:</strong> by default every branch, remote and tag is shown. Click a branch, remote or tag in the sidebar to show only its history, and use the filter box to find refs quickly.</li>
-          <li><strong>Uncommitted changes</strong> appear as a row on top of <code>HEAD</code>, and as an item in the sidebar.</li>
+          <li><strong>Uncommitted changes</strong> appear as a row on top of <code>HEAD</code>, and as an item in the sidebar. Opening the row shows two groups, like <code>git status</code>: <em>Staged</em> (what the next commit gets) and <em>Not staged</em> (including untracked files). A file can be in both.</li>
+          <li><strong>Stashes</strong> are listed in the sidebar under tags. Opening one shows its changes against the commit it was made on. git-tm only shows them; it never applies or drops a stash.</li>
           <li><strong>Large repositories:</strong> the list only renders what is on screen and loads more history as you scroll.</li>
           <li><strong>Live updates:</strong> when you commit, switch branches or fetch in a terminal, git-tm refreshes the sidebar and offers to refresh the history.</li>
           <li><strong>Fetch:</strong> the download button runs <code>git fetch --all --prune</code>. It is the only action that touches the network, and only appears when the repository has remotes.</li>
@@ -300,11 +301,11 @@ for (const step of trip.path) console.log(step.hash.slice(0, 7), step.subject);<
           <table class="stack">
             <thead><tr><th>Method</th><th>Returns</th></tr></thead>
             <tbody>
-              <tr><td><code>info()</code></td><td>Current branch, <code>HEAD</code>, branches with ahead/behind counts, remote branches, tags and the number of uncommitted changes.</td></tr>
+              <tr><td><code>info()</code></td><td>Current branch, <code>HEAD</code>, branches with ahead/behind counts, remote branches, tags, stashes, and the number of uncommitted changes (also split into staged, not staged and untracked).</td></tr>
               <tr><td><code>log(options)</code></td><td>One page of commits. Options: <code>ref</code>, <code>skip</code>, <code>limit</code>, <code>message</code>, <code>author</code>, <code>code</code> (like <code>git log -S</code>), <code>path</code>, <code>follow</code>.</td></tr>
               <tr><td><code>commit(rev)</code></td><td>Full commit details, including the message body and branch and tag badges.</td></tr>
               <tr><td><code>containedIn(rev)</code></td><td>Branches, remote branches and tags that contain a commit.</td></tr>
-              <tr><td><code>files(from, to)</code></td><td>Changed files with status, renames and line counts. Pass <code>WORKTREE</code> as <code>to</code> for uncommitted changes.</td></tr>
+              <tr><td><code>files(from, to)</code></td><td>Changed files with status, renames and line counts. Pass <code>WORKTREE</code> as <code>to</code> for uncommitted changes, <code>INDEX</code> as <code>to</code> for staged changes, or <code>INDEX</code> → <code>WORKTREE</code> for changes not staged yet.</td></tr>
               <tr><td><code>patch(from, to, file)</code></td><td>The unified diff for one file.</td></tr>
               <tr><td><code>range(from, to)</code></td><td>Commits applied and undone between two points, the merge base, and the step-by-step path.</td></tr>
               <tr><td><code>tree(rev, dir)</code></td><td>Folder listing at a commit.</td></tr>

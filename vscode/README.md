@@ -8,10 +8,10 @@ Explore your repository's history without leaving the editor: interactive commit
 
 ## Easy ways to open it
 
-- **Activity Bar sidebar:** click the Git Time Machine icon on the left to jump straight into History & Graph, Compare / Time Travel, Reflog Recovery, Insights, or Active File History.
+- **Activity Bar sidebar:** the Git Time Machine icon on the left opens buttons for History, Compare & Time Travel, Reflog, Insights and File History, plus **Recent Commits** and **Stashes** views (click one to open it).
 - **Status Bar:** click **`Git TM`** in the bottom-left Status Bar.
 - **Inline Blame hover:** hover any line's blame annotation and click *Open commit in Git Time Machine* or *File History*.
-- **Source Control view:** click the history button in the Source Control title bar.
+- **Source Control view:** click the Git Time Machine button in the Source Control title bar.
 - **File history:** right-click any file in the Explorer or an editor and choose *Open File History in Git Time Machine*.
 - **Command Palette:** *Git Time Machine: Open Git Time Machine*.
 

@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, "..");
 
 // Files from vscode/ that go into the extension.
-const EXTENSION_FILES = ["extension.cjs", "webview-html.cjs", "webview-bridge.js", "README.md", "icon.png", "activity-icon.svg", ".vscodeignore"];
+const EXTENSION_FILES = ["extension.cjs", "webview-html.cjs", "webview-bridge.js", "README.md", "icon.png", "activity-icon.svg", "media", ".vscodeignore"];
 // Parts of src/ the extension never loads.
 const SKIP_SRC = new Set(["cli.js", "listen-again.js", "types"]);
 
@@ -31,7 +31,7 @@ export function stage({ root = ROOT, out } = {}) {
   mkdirSync(dir, { recursive: true });
 
   const ext = path.join(root, "vscode");
-  for (const f of EXTENSION_FILES) cpSync(path.join(ext, f), path.join(dir, f));
+  for (const f of EXTENSION_FILES) cpSync(path.join(ext, f), path.join(dir, f), { recursive: true });
   const manifest = JSON.parse(readFileSync(path.join(ext, "package.json"), "utf8"));
   manifest.version = version;
   writeFileSync(path.join(dir, "package.json"), JSON.stringify(manifest, null, 2) + "\n");

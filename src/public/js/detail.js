@@ -1,6 +1,6 @@
 // Commit detail pane: metadata, changed files, and a file browser with blame.
 
-import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, bytes, plural, icons, copyText, loading, errorBox, empty, shownEmail, WORKTREE } from "./ui.js";
+import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, bytes, plural, icons, copyText, loading, errorBox, empty, shownEmail, WORKTREE, INDEX } from "./ui.js";
 import { mountChanges } from "./diff.js";
 import { detectLanguage, highlightLine } from "./highlight.js";
 import { openEdit } from "./edit.js";
@@ -13,6 +13,8 @@ export function renderDetail(pane, app, hash, initial = {}) {
   let commit = null;
   let opts = { tab: "changes", path: "", parent: 0, ...initial };
   const isWt = hash === WORKTREE;
+  // A stash is a commit whose first parent is where it was made; show it as such.
+  const stash = (app.repo.stashes || []).find((s) => s.hash === hash) || null;
 
   pane.innerHTML = String(loading("Loading commit"));
   pane.scrollTop = 0;
@@ -59,6 +61,7 @@ export function renderDetail(pane, app, hash, initial = {}) {
         <a class="icon-btn" href="#/" title="Close (Esc)" aria-label="Close">${raw(icons.close)}</a>
       </div>
       <div class="detail-head">
+        ${stash ? html`<span class="refs"><span class="ref ref-stash" title="A stash: changes put aside with git stash">${raw(icons.stash)}${stash.ref}</span></span>` : ""}
         ${refBadges(c.refs, { max: 12 })}
         <h2 class="subject">${c.subject || "(no message)"}</h2>
         ${c.body ? html`<pre class="body">${c.body}</pre>` : ""}
@@ -79,12 +82,16 @@ export function renderDetail(pane, app, hash, initial = {}) {
       <div class="detail-tabs" role="tablist">
         <a role="tab" href="${link("changes")}" class="${opts.tab === "changes" ? "active" : ""}">Changes</a>
         ${isWt ? "" : html`<a role="tab" href="${link("files")}" class="${opts.tab === "files" ? "active" : ""}">Files</a>`}
-        ${parents.length > 1 && opts.tab === "changes" ? html`<label class="parent-pick">against
+        ${parents.length > 1 && opts.tab === "changes" && !stash ? html`<label class="parent-pick">against
             <select data-act="parent">${parents.map((p, i) => html`<option value="${i}" ${i === opts.parent ? "selected" : ""}>parent ${i + 1} · ${short(p)}</option>`)}</select></label>` : ""}
       </div>
       <div class="detail-body"></div>`);
 
-    if (!isWt) loadContains();
+    if (!isWt && !stash) loadContains();
+    if (stash) {
+      const dd = $(".contains", pane);
+      if (dd) dd.innerHTML = String(html`<span class="muted small">Not on a branch: a stash, saved ${relTime(stash.date)}</span>`);
+    }
     drawBody();
   }
 
@@ -110,11 +117,20 @@ export function renderDetail(pane, app, hash, initial = {}) {
   function drawBody() {
     const body = $(".detail-body", pane);
     if (opts.tab === "files" && !isWt) return browse(body);
+    if (isWt) {
+      // Like `git status`: what's staged for the next commit, and what isn't (including untracked files).
+      body.innerHTML = String(html`<section class="wt-group"><h3 class="wt-title">Staged</h3><div class="wt-staged"></div></section>
+        <section class="wt-group"><h3 class="wt-title">Not staged</h3><div class="wt-unstaged"></div></section>`);
+      const shared = { onOpenFile: null, onFileHistory: (p) => app.showFileHistory(p) };
+      mountChanges($(".wt-staged", body), { ...shared, from: commit.parents[0] || "", to: INDEX, emptyTitle: "Nothing staged", emptyDetail: "Changes you stage with git add show up here." });
+      mountChanges($(".wt-unstaged", body), { ...shared, from: INDEX, to: WORKTREE, emptyTitle: "Nothing else changed", emptyDetail: "Everything that changed is staged." });
+      return;
+    }
     const parent = commit.parents[opts.parent] ?? "";
     mountChanges(body, {
       from: isWt ? commit.parents[0] || "" : parent,
       to: commit.hash,
-      note: commit.parents.length > 1 ? `vs parent ${opts.parent + 1}` : !commit.parents.length ? "root commit" : "",
+      note: stash ? "vs the commit it was made on" : commit.parents.length > 1 ? `vs parent ${opts.parent + 1}` : !commit.parents.length ? "root commit" : "",
       onOpenFile: isWt ? null : (p) => app.navigate(link("files", p)),
       onFileHistory: (p) => app.showFileHistory(p),
     });

@@ -6,6 +6,15 @@ import { renderDetail } from "./detail.js";
 import { openEdit } from "./edit.js";
 import { openCommands } from "./commands.js";
 
+/** "2 staged · 3 not staged", like git status. */
+export function worktreeSummary(r) {
+  const notStaged = (r.unstaged || 0) + (r.untracked || 0);
+  const parts = [];
+  if (r.staged) parts.push(`${r.staged} staged`);
+  if (notStaged) parts.push(`${notStaged} not staged`);
+  return parts.length ? parts.join(" · ") : plural(r.changes || 0, "file");
+}
+
 const ROW_H = 34;
 const PAGE = 400;
 const MAX_LANES = 14;
@@ -232,7 +241,7 @@ export function createHistory(app) {
     if (c.worktree) {
       return `<div class="${cls.join(" ")}" style="transform:translateY(${i * ROW_H}px)" data-i="${i}" role="option" aria-selected="${i === s.selected}">
         <div class="c-graph">${graph}</div>
-        <div class="c-msg"><span class="subject">Uncommitted changes</span><span class="muted small">${plural(app.repo.changes, "file")}</span></div>
+        <div class="c-msg"><span class="subject">Uncommitted changes</span><span class="muted small">${worktreeSummary(app.repo)}</span></div>
         <div class="c-author"></div><div class="c-date"></div><div class="c-sha muted">${pill || "—"}</div></div>`;
     }
     return `<div class="${cls.join(" ")}" style="transform:translateY(${i * ROW_H}px)" data-i="${i}" role="option" aria-selected="${i === s.selected}">

@@ -284,3 +284,83 @@ test("a commit's branches and tags are fresh even though the commit itself is ca
     rmSync(fx.dir, { recursive: true, force: true });
   }
 });
+
+test("staged and not-staged changes come apart through INDEX, with counts and untracked files", async () => {
+  const { mkdtempSync, realpathSync, writeFileSync: write, rmSync: rm } = await import("node:fs");
+  const os = (await import("node:os")).default;
+  const { execFileSync } = await import("node:child_process");
+  const { INDEX } = await import("../src/git.js");
+  const dir = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), "git-tm-index-")));
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(dir, ".none"), GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "A", GIT_AUTHOR_EMAIL: "a@example.com", GIT_COMMITTER_NAME: "A", GIT_COMMITTER_EMAIL: "a@example.com" };
+  const g = (...a) => execFileSync("git", a, { cwd: dir, env }).toString();
+  try {
+    g("init", "-q", "-b", "main");
+    write(path.join(dir, "a.txt"), "one\n");
+    write(path.join(dir, "b.txt"), "bee\n");
+    g("add", "-A");
+    g("commit", "-q", "-m", "init");
+    write(path.join(dir, "a.txt"), "one\nstaged\n");
+    g("add", "a.txt");
+    write(path.join(dir, "a.txt"), "one\nstaged\nnot staged\n"); // the same file in both groups
+    write(path.join(dir, "b.txt"), "bee changed\n");
+    write(path.join(dir, "new.txt"), "untracked\n");
+
+    const repo = await openRepo(dir);
+    const info = await repo.info();
+    assert.deepEqual([info.changes, info.staged, info.unstaged, info.untracked], [3, 1, 2, 1]);
+
+    const staged = await repo.files("HEAD", INDEX);
+    assert.deepEqual(staged.files.map((f) => f.path), ["a.txt"]);
+    assert.match((await repo.patch("HEAD", INDEX, "a.txt")).patch, /\+staged\n(?!.*not staged)/s);
+
+    const notStaged = await repo.files(INDEX, WORKTREE);
+    assert.deepEqual(notStaged.files.map((f) => `${f.status} ${f.path}`).sort(), ["? new.txt", "M a.txt", "M b.txt"]);
+    const p = (await repo.patch(INDEX, WORKTREE, "a.txt")).patch;
+    assert.match(p, /\+not staged/);
+    assert.doesNotMatch(p, /^\+staged/m, "already-staged lines aren't repeated");
+    assert.match((await repo.patch(INDEX, WORKTREE, "new.txt")).patch, /\+untracked/);
+
+    assert.equal((await repo.blob(INDEX, "a.txt")).content, "one\nstaged\n", "the staged copy of a file");
+    await assert.rejects(repo.files(INDEX, "HEAD"), /only be compared with the working tree/);
+    await assert.rejects(repo.tree(INDEX), /Pick a commit/);
+    // The whole picture is still available for time travel to the working tree.
+    assert.equal((await repo.files("HEAD", WORKTREE)).files.length, 3);
+  } finally {
+    rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("stashes are listed newest first and never show up as History commits", async () => {
+  const { mkdtempSync, realpathSync, writeFileSync: write, rmSync: rm } = await import("node:fs");
+  const os = (await import("node:os")).default;
+  const { execFileSync } = await import("node:child_process");
+  const dir = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), "git-tm-stash-")));
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(dir, ".none"), GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "A", GIT_AUTHOR_EMAIL: "a@example.com", GIT_COMMITTER_NAME: "A", GIT_COMMITTER_EMAIL: "a@example.com" };
+  const g = (...a) => execFileSync("git", a, { cwd: dir, env }).toString().trim();
+  try {
+    g("init", "-q", "-b", "main");
+    write(path.join(dir, "a.txt"), "one\n");
+    g("add", "-A");
+    g("commit", "-q", "-m", "init");
+    write(path.join(dir, "a.txt"), "first stash\n");
+    g("stash", "push", "-q", "-m", "try the first idea");
+    write(path.join(dir, "a.txt"), "second stash\n");
+    g("stash", "push", "-q");
+
+    const repo = await openRepo(dir);
+    const { stashes } = await repo.info();
+    assert.equal(stashes.length, 2);
+    assert.deepEqual(stashes.map((s) => s.ref), ["stash@{0}", "stash@{1}"]);
+    assert.match(stashes[0].message, /^WIP on main/);
+    assert.equal(stashes[1].message, "On main: try the first idea");
+    assert.equal(stashes[0].hash, g("rev-parse", "stash@{0}"));
+    assert.ok(stashes[0].date > 0);
+
+    const log = await repo.log({});
+    assert.ok(!log.commits.some((c) => stashes.some((s) => s.hash === c.hash)), "stash commits aren't History rows");
+    const files = await repo.files(`${stashes[1].hash}^1`, stashes[1].hash);
+    assert.deepEqual(files.files.map((f) => f.path), ["a.txt"], "a stash's changes against where it was made");
+  } finally {
+    rm(dir, { recursive: true, force: true });
+  }
+});

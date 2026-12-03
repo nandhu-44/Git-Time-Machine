@@ -210,17 +210,21 @@ function parsePorcelainBlameLine(stdout) {
 }
 
 /** Format a compact relative age + author + summary string for inline editor blame. */
+/** "just now", "5m ago", "3h ago", "2d ago", "4mo ago", "1y ago". */
+function shortAge(timeSec, nowSec = Math.floor(Date.now() / 1000)) {
+  const diff = Math.max(0, nowSec - (timeSec || nowSec));
+  if (diff < 60) return "just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  if (diff < 2592000) return `${Math.floor(diff / 86400)}d ago`;
+  if (diff < 31536000) return `${Math.floor(diff / 2592000)}mo ago`;
+  return `${Math.floor(diff / 31536000)}y ago`;
+}
+
 function formatInlineBlame(info, nowSec = Math.floor(Date.now() / 1000)) {
   if (!info) return "";
   if (info.uncommitted) return "You, uncommitted";
-  const diff = Math.max(0, nowSec - (info.time || nowSec));
-  let age;
-  if (diff < 60) age = "just now";
-  else if (diff < 3600) age = `${Math.floor(diff / 60)}m ago`;
-  else if (diff < 86400) age = `${Math.floor(diff / 3600)}h ago`;
-  else if (diff < 2592000) age = `${Math.floor(diff / 86400)}d ago`;
-  else if (diff < 31536000) age = `${Math.floor(diff / 2592000)}mo ago`;
-  else age = `${Math.floor(diff / 31536000)}y ago`;
+  const age = shortAge(info.time, nowSec);
   const subj = info.summary.length > 64 ? `${info.summary.slice(0, 61)}…` : info.summary;
   return subj ? `${info.author}, ${age} · ${subj}` : `${info.author}, ${age}`;
 }
@@ -275,6 +279,7 @@ function resolveRepoFileReal(repoRoot, relPath) {
 }
 
 module.exports = {
+  shortAge,
   isTerminalCommand,
   isOpenDiffMessage,
   diffSides,

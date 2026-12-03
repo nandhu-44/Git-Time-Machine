@@ -47,8 +47,8 @@ Install from the [Visual Studio Marketplace](https://marketplace.visualstudio.co
 code --install-extension nandhu-44.git-tm
 ```
 
-- Open from the **Activity Bar** icon, the **Source Control** sidebar, the **`Git TM`** Status Bar button, right-click any file for **File History**, or hover **inline blame** (`gitTm.inlineBlame`) to jump straight to a commit.
-- Jump from diffs or the file viewer straight back into your editor with **Open in Editor**.
+- Open from the **Activity Bar** (with *Recent Commits* and *Stashes* views), the **Source Control** title bar, the **`Git TM`** Status Bar button, right-click any file for **File History**, or hover **inline blame** (`gitTm.inlineBlame`) to jump straight to a commit.
+- **Open diff** shows a change in VS Code's own diff editor, and **Open in Editor** jumps back to the file. The view refreshes as soon as VS Code's Git sees a change, and tabs come back after a restart.
 - Runs directly inside VS Code with no local server or port, so it works over **Remote SSH, WSL, Dev Containers, and Codespaces** — free forever, private repos included, no account, no telemetry.
 - Read-only by default; turn on `gitTm.enableEditMode` in your **User** settings to enable safe history editing.
 
@@ -89,7 +89,8 @@ While it runs, press `o` in the terminal to open the browser, `r` to restart the
 - Commit graph with branch lanes, merges, and badges for the current branch, local and remote branches and tags
 - Smooth on large repositories: the list is virtualised and history loads page by page as you scroll
 - Show all branches or a single branch, tag or remote
-- Uncommitted changes appear on top of `HEAD`
+- Uncommitted changes appear on top of `HEAD`, split into **staged** and **not staged** (with untracked files), like `git status`
+- **Stashes** are listed in the sidebar; open one to see its changes against the commit it was made on
 
 **Commits**
 - Full message, author and committer, parents, and every branch and tag that contains the commit

@@ -623,6 +623,25 @@ kbd {
   color: var(--lane-4);
 }
 
+.side-item.stash .count {
+  flex-shrink: 0;
+  font-weight: 400;
+}
+
+/* Working tree: staged and not-staged groups, like git status. */
+.wt-group + .wt-group {
+  margin-top: 14px;
+}
+
+.wt-title {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .side-item .track {
   display: flex;
   gap: 4px;
@@ -914,9 +933,11 @@ button.chip:hover {
   overflow: hidden;
 }
 
+/* A block-level flex box, so the row wraps at its container's width instead of growing past it. */
 .refs.wrap {
+  display: flex;
   flex-wrap: wrap;
-  max-width: none;
+  max-width: 100%;
 }
 
 .ref {
@@ -964,6 +985,12 @@ button.chip:hover {
   background: color-mix(in srgb, var(--lane-3) 12%, transparent);
   color: var(--lane-3);
   border-color: color-mix(in srgb, var(--lane-3) 26%, transparent);
+}
+
+.ref-stash {
+  background: color-mix(in srgb, var(--lane-6) 12%, transparent);
+  color: var(--lane-6);
+  border-color: color-mix(in srgb, var(--lane-6) 30%, transparent);
 }
 
 .ref-tag {
@@ -1049,6 +1076,13 @@ button.chip:hover {
 
 .detail-head .ref,
 .contains .ref {
+  max-width: 100%;
+}
+
+/* The commit's own branches and tags: wrap onto more lines rather than clipping each badge. */
+.detail-head .refs {
+  display: flex;
+  flex-wrap: wrap;
   max-width: 100%;
 }
 
@@ -3547,5 +3581,46 @@ html.in-vscode :focus-visible {
 /* VS Code styles every <code> and <kbd>; keep ours. */
 html.in-vscode code {
   color: inherit;
+}
+
+/* Inside VS Code the editor is usually narrower than a browser window, and VS Code already shows
+   branches and stashes itself: below 1300px the branch panel slides out from the menu button, and
+   the commit pane uses tighter type. */
+html.in-vscode .detail-head {
+  padding: 12px 14px 10px;
+}
+
+html.in-vscode .detail-head .subject {
+  font-size: 15px;
+}
+
+html.in-vscode .meta {
+  font-size: 12px;
+}
+
+@media (max-width: 1299px) {
+  html.in-vscode .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html.in-vscode .mobile-only {
+    display: inline-grid;
+  }
+
+  html.in-vscode .sidebar {
+    position: fixed;
+    z-index: 30;
+    top: var(--top-h);
+    bottom: 8px;
+    left: 8px;
+    width: min(300px, calc(100vw - 16px));
+    transform: translateX(calc(-100% - 16px));
+    transition: transform 0.2s;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  html.in-vscode body.sidebar-open .sidebar {
+    transform: none;
+  }
 }
 
