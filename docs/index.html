@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Git Time Machine: explore any Git history in your browser</title>
-    <meta name="description" content="git-tm is a zero-dependency npm CLI that opens any Git repository in your browser: commit graph, diffs, blame, insights, and time travel between any two commits." />
+    <title>Git Time Machine: explore any Git history in your browser or VS Code</title>
+    <meta name="description" content="git-tm is a zero-dependency Git history explorer for your browser and VS Code: commit graph, diffs, blame, reflog, insights, time travel, and opt-in safe history editing." />
     <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href="https://git-time-machine.js.org/" />
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
     <meta property="og:title" content="Git Time Machine" />
-    <meta property="og:description" content="Explore any Git repository's history in your browser. Commit graph, diffs, blame, insights and time travel. One command, zero dependencies." />
+    <meta property="og:description" content="Explore any Git repository's history in your browser or VS Code. Commit graph, diffs, blame, reflog, insights and time travel. Zero dependencies." />
     <meta property="og:image" content="https://git-time-machine.js.org/img/social-preview.png" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
@@ -26,6 +26,7 @@
         <a class="brand" href="./"><img src="logo.svg" width="28" height="28" alt="" /><span>Git Time Machine</span></a>
         <div class="nav-links">
           <a href="guide.html">Docs</a>
+          <a href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm">VS Code</a>
           <a href="https://github.com/nandhu-44/Git-Time-Machine">GitHub</a>
           <a href="https://www.npmjs.com/package/git-tm">npm</a>
         </div>
@@ -40,17 +41,18 @@
         <img class="hero-logo" src="logo.svg" width="84" height="84" alt="Git Time Machine logo" />
         <h1>Travel through your <span class="accent">Git history</span>.</h1>
         <p class="lede">
-          <strong>git-tm</strong> opens any repository in your browser: a commit graph, diffs, blame and insights,
-          and time travel between any two commits, forwards or backwards. One command, zero dependencies.
+          <strong>git-tm</strong> opens any repository in your browser or directly inside VS Code: a commit graph, diffs, blame, reflog, insights,
+          and time travel between any two commits, forwards or backwards. Free, MIT, zero dependencies.
         </p>
         <div class="install">
           <span class="prompt">$</span><code>npx git-tm</code>
           <button class="btn" type="button" data-copy="npx git-tm">Copy</button>
         </div>
-        <p class="hint">Run it inside any repository, then open <code>http://localhost:7890</code>.<br />
-          To keep it installed: <code>npm install -g git-tm</code>, then use <code>git tm</code>.</p>
+        <p class="hint">Run it inside any repository, then open <code>http://localhost:7890</code> (or <code>npm install -g git-tm</code> → <code>git tm</code>).<br />
+          Using VS Code, Cursor or VSCodium? Install from <a href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm">VS Code Marketplace</a> or <a href="https://open-vsx.org/extension/nandhu-44/git-tm">Open VSX</a>.</p>
         <div class="cta">
-          <a class="btn btn-primary" href="guide.html">Read the docs</a>
+          <a class="btn btn-primary" href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm">Install for VS Code</a>
+          <a class="btn" href="guide.html">Read the docs</a>
           <a class="btn" href="https://github.com/nandhu-44/Git-Time-Machine">View on GitHub</a>
         </div>
         <video class="shot" width="1280" height="760" autoplay muted loop playsinline preload="auto" poster="img/poster.jpg" aria-label="Demo: picking two commits in History, then stepping through every snapshot between them">

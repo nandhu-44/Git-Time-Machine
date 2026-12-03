@@ -17,6 +17,7 @@
         <a class="brand" href="./"><img src="logo.svg" width="28" height="28" alt="" /><span>Git Time Machine</span></a>
         <div class="nav-links">
           <a href="guide.html" aria-current="page">Docs</a>
+          <a href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm">VS Code</a>
           <a href="https://github.com/nandhu-44/Git-Time-Machine">GitHub</a>
           <a href="https://www.npmjs.com/package/git-tm">npm</a>
         </div>
@@ -31,6 +32,7 @@
         <p>On this page</p>
         <ol>
           <li><a href="#install">Install</a></li>
+          <li><a href="#vscode">VS Code extension</a></li>
           <li><a href="#usage">Usage</a></li>
           <li><a href="#history">History</a></li>
           <li><a href="#commits">Commits and diffs</a></li>
@@ -58,6 +60,16 @@
         <pre><code class="language-bash">npm install -g git-tm</code></pre>
         <p>Or try it once without installing:</p>
         <pre><code class="language-bash">npx git-tm</code></pre>
+
+        <h2 id="vscode">VS Code extension</h2>
+        <p>Use the full Git Time Machine UI directly inside <strong>VS Code, Cursor, Windsurf, or VSCodium</strong> — free forever, MIT licensed, private repos included, no account, and no telemetry. Install from the <a href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm">Visual Studio Marketplace</a> or <a href="https://open-vsx.org/extension/nandhu-44/git-tm">Open VSX</a>:</p>
+        <pre><code class="language-bash">code --install-extension nandhu-44.git-tm</code></pre>
+        <ul>
+          <li><strong>Easy ways to open:</strong> click the <strong>Git Time Machine</strong> icon in the Activity Bar, expand the <strong>Git Time Machine</strong> section in the Source Control sidebar, click <code>Git TM</code> in the bottom-left Status Bar, or right-click any file for <em>Open File History in Git Time Machine</em>.</li>
+          <li><strong>Open in Editor:</strong> jump straight from a commit's diff or file viewer to the current file in VS Code.</li>
+          <li><strong>Remote-ready:</strong> communicates directly over VS Code's webview bridge with no local server or open port, so it works over Remote SSH, WSL, Dev Containers, and Codespaces.</li>
+          <li><strong>Settings:</strong> <code>gitTm.showStatusBarItem</code> (default <code>true</code>), <code>gitTm.inlineBlame</code> (default <code>false</code> — subtle inline blame on the active line with clickable commit/history links), <code>gitTm.enableEditMode</code> (default <code>false</code> — user/remote settings only, never workspace settings), and <code>gitTm.avatars</code> (default <code>true</code>).</li>
+        </ul>
 
         <h2 id="usage">Usage</h2>
         <p>Run it inside any repository, or any folder within one:</p>

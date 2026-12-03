@@ -3,12 +3,14 @@
 
   <h1>Git Time Machine</h1>
 
-  <p>Explore any Git repository's history in your browser.<br>
-  Commit graph, diffs, blame, insights and time travel between any two commits. One command, zero dependencies.</p>
+  <p>Explore any Git repository's history in your browser or inside VS Code.<br>
+  Commit graph, diffs, blame, reflog, insights, time travel, and opt-in safe history editing. One command, zero dependencies.</p>
 
   <a href="https://github.com/nandhu-44/Git-Time-Machine/actions/workflows/ci.yml"><img src="https://github.com/nandhu-44/Git-Time-Machine/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://www.npmjs.com/package/git-tm"><img src="https://img.shields.io/npm/v/git-tm?color=f05133" alt="npm version"></a>
   <a href="https://www.npmjs.com/package/git-tm"><img src="https://img.shields.io/npm/dm/git-tm?color=f05133" alt="npm downloads per month"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm"><img src="https://img.shields.io/visual-studio-marketplace/v/nandhu-44.git-tm?label=VS%20Code&color=007acc" alt="VS Code Marketplace"></a>
+  <a href="https://open-vsx.org/extension/nandhu-44/git-tm"><img src="https://img.shields.io/open-vsx/v/nandhu-44/git-tm?label=Open%20VSX&color=a60ee5" alt="Open VSX"></a>
   <img src="https://img.shields.io/node/v/git-tm?color=339933" alt="node version">
   <img src="https://img.shields.io/badge/dependencies-0-2ea44f" alt="zero dependencies">
   <img src="https://img.shields.io/npm/l/git-tm" alt="license">
@@ -19,9 +21,11 @@
 
 ![Demo: picking two commits in History, then stepping through every snapshot between them](docs/img/demo.gif)
 
-> **Full documentation:** [git-time-machine.js.org](https://git-time-machine.js.org) covers every feature, time travel, keyboard shortcuts, troubleshooting and the JavaScript API.
+> **Full documentation:** [git-time-machine.js.org](https://git-time-machine.js.org) covers every feature, the VS Code extension, time travel, keyboard shortcuts, troubleshooting and the JavaScript API.
 
 ## Install
+
+### CLI (browser)
 
 ```bash
 npm install -g git-tm
@@ -34,6 +38,19 @@ npx git-tm
 ```
 
 Requires Node.js 18.3 or newer and `git` on your `PATH`.
+
+### VS Code, Cursor, Windsurf & VSCodium
+
+Install from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm) or [Open VSX](https://open-vsx.org/extension/nandhu-44/git-tm) (or download the `.vsix` from [GitHub Releases](https://github.com/nandhu-44/Git-Time-Machine/releases)):
+
+```bash
+code --install-extension nandhu-44.git-tm
+```
+
+- Open from the **Activity Bar** icon, the **Source Control** sidebar, the **`Git TM`** Status Bar button, right-click any file for **File History**, or hover **inline blame** (`gitTm.inlineBlame`) to jump straight to a commit.
+- Jump from diffs or the file viewer straight back into your editor with **Open in Editor**.
+- Runs directly inside VS Code with no local server or port, so it works over **Remote SSH, WSL, Dev Containers, and Codespaces** — free forever, private repos included, no account, no telemetry.
+- Read-only by default; turn on `gitTm.enableEditMode` in your **User** settings to enable safe history editing.
 
 ## Usage
 
