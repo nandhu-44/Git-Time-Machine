@@ -21,6 +21,11 @@ const {
   isCommitId,
   resolveRepoFileReal,
   repoRelativePath,
+  isOpenDiffMessage,
+  diffSides,
+  isTerminalCommand,
+  shortAge,
+  escapeMarkdown,
 } = require("./webview-html.cjs");
 
 // In the packaged extension src/ sits next to this file; in this repository it is one level up.
@@ -60,6 +65,96 @@ async function makeHandler(repo) {
   });
 }
 
+// ------------------------------------------------------------------ native diffs
+
+/** Content of files at a revision for VS Code's diff editor: gittm:/<path>?{"root","rev"} */
+const DIFF_SCHEME = "gittm";
+/** Repositories the diff provider may read: ones Git Time Machine opened, plus workspace folders. */
+const diffRoots = new Set();
+const repoCache = new Map();
+
+function repoFor(root) {
+  if (!repoCache.has(root)) {
+    const opening = core()
+      .then(({ openRepo }) => openRepo(root))
+      .catch((err) => {
+        repoCache.delete(root); // not a repository (yet): try again next time
+        throw err;
+      });
+    repoCache.set(root, opening);
+  }
+  return repoCache.get(root);
+}
+
+function gitTmUri(root, rev, relPath) {
+  return vscode.Uri.from({ scheme: DIFF_SCHEME, path: `/${relPath}`, query: JSON.stringify({ root, rev }) });
+}
+
+/** May the diff provider read this repository? Only ones Git Time Machine opened, or a workspace folder's own. */
+async function allowedRoot(root) {
+  if (diffRoots.has(root)) return true;
+  for (const f of vscode.workspace.workspaceFolders || []) {
+    if (f.uri.scheme !== "file") continue;
+    try {
+      if ((await repoFor(f.uri.fsPath)).root === root) return true;
+    } catch {
+      /* not a repository */
+    }
+  }
+  return false;
+}
+
+const diffContentProvider = {
+  async provideTextDocumentContent(uri) {
+    let q;
+    try {
+      q = JSON.parse(uri.query);
+    } catch {
+      return "";
+    }
+    const rel = uri.path.replace(/^\//, "");
+    if (typeof q?.root !== "string" || typeof q.rev !== "string" || !q.rev) return "";
+    try {
+      const repo = await repoFor(q.root);
+      // A gittm: link could come from anywhere (a Markdown file, another extension): read only allowed repositories.
+      if (!(await allowedRoot(repo.root))) return "Open this diff from Git Time Machine to see it.";
+      const b = await repo.blob(q.rev, rel);
+      if (b.binary) return `Binary file (${b.size} bytes), not shown.`;
+      return b.truncated ? `${b.content}\n\n… (truncated: the file is larger than 2 MB)` : b.content;
+    } catch (err) {
+      return `Could not read ${rel} at ${q.rev.slice(0, 12)}: ${err.message}`;
+    }
+  },
+};
+
+/** Open one file of a comparison in VS Code's own diff editor. */
+async function openNativeDiff(repo, msg) {
+  const { WORKTREE } = await core();
+  diffRoots.add(repo.root);
+  const { left, right } = diffSides(msg, { worktree: WORKTREE });
+  const uriFor = (side) => {
+    if (side.rev === "file") {
+      // The working tree side is the real file, so the diff is editable like VS Code's own.
+      const full = resolveRepoFileReal(repo.root, side.path);
+      return full ? vscode.Uri.file(full) : gitTmUri(repo.root, "", side.path);
+    }
+    return gitTmUri(repo.root, side.rev, side.path);
+  };
+  const label = (rev) => (!rev ? "empty" : rev === WORKTREE ? "working tree" : /^[0-9a-f]{40,64}$/i.test(rev) ? rev.slice(0, 7) : rev);
+  const title = `${path.basename(msg.path)} (${label(msg.from)} ↔ ${label(msg.to)})`;
+  await vscode.commands.executeCommand("vscode.diff", uriFor(left), uriFor(right), title, { preview: true });
+}
+
+/** One terminal per repository, started in its root, for the "Terminal" buttons on Git commands. */
+const terminals = new Map();
+function repoTerminal(root) {
+  const open = terminals.get(root);
+  if (open && open.exitStatus === undefined && vscode.window.terminals.includes(open)) return open;
+  const t = vscode.window.createTerminal({ name: `Git: ${path.basename(root)}`, cwd: root });
+  terminals.set(root, t);
+  return t;
+}
+
 async function openRepoFileInEditor(repoRoot, relPath, line) {
   // resolveRepoFileReal also refuses symlinks that lead out of the repository.
   const full = resolveRepoFileReal(repoRoot, relPath);
@@ -90,11 +185,37 @@ async function openPanel(dir, { query = "", hash = "" } = {}) {
     return;
   }
 
-  const panel = vscode.window.createWebviewPanel("gitTm", `Time Machine: ${path.basename(repo.root)}`, vscode.ViewColumn.Active, {
-    enableScripts: true,
-    retainContextWhenHidden: true,
-    localResourceRoots: [vscode.Uri.file(PUBLIC_DIR), vscode.Uri.file(__dirname)],
-  });
+  const panel = vscode.window.createWebviewPanel("gitTm", panelTitle(repo), vscode.ViewColumn.Active, { ...webviewOptions(), retainContextWhenHidden: true });
+  await setupPanel(panel, repo, { query, hash });
+}
+
+const panelTitle = (repo) => `Time Machine: ${path.basename(repo.root)}`;
+const webviewOptions = () => ({ enableScripts: true, localResourceRoots: [vscode.Uri.file(PUBLIC_DIR), vscode.Uri.file(__dirname)] });
+
+/** Bring back a Git Time Machine tab after VS Code restarts (its page saved { root, hash }). */
+const panelSerializer = {
+  async deserializeWebviewPanel(panel, state) {
+    const root = typeof state?.root === "string" ? state.root : "";
+    const hash = typeof state?.hash === "string" && state.hash.startsWith("#/") ? state.hash : "";
+    let repo;
+    try {
+      repo = root ? await (await core()).openRepo(root) : null;
+    } catch {
+      repo = null;
+    }
+    if (!repo || panels.has(repo.root)) {
+      panel.dispose(); // the repository is gone, or it's already open in another tab
+      return;
+    }
+    panel.title = panelTitle(repo);
+    panel.webview.options = webviewOptions();
+    await setupPanel(panel, repo, { hash });
+  },
+};
+
+/** Fill a webview panel with Git Time Machine for one repository and connect its messages. */
+// (Used for new tabs and for tabs VS Code restores after a restart.)
+async function setupPanel(panel, repo, { query = "", hash = "" } = {}) {
   panel.iconPath = vscode.Uri.file(path.join(PUBLIC_DIR, "logo.svg"));
   // `ready` turns true when the page has its listeners; messages sent before that wait in `outbox`
   // (a File History request that arrives while the panel is still loading used to be lost).
@@ -109,6 +230,7 @@ async function openPanel(dir, { query = "", hash = "" } = {}) {
     bridgeSrc: webview.asWebviewUri(vscode.Uri.file(path.join(__dirname, "webview-bridge.js"))).toString(),
     initialQuery: query,
     initialHash: hash,
+    root: repo.root,
   });
 
   entry.disposables.push(
@@ -116,10 +238,25 @@ async function openPanel(dir, { query = "", hash = "" } = {}) {
       if (msg && msg.type === "ready") {
         entry.ready = true;
         for (const m of entry.outbox.splice(0)) webview.postMessage(m);
+        if (gitWatcher.live) webview.postMessage({ type: "live" });
         return;
       }
       if (isOpenFileMessage(msg)) {
         await openRepoFileInEditor(repo.root, msg.path, msg.line);
+        return;
+      }
+      if (msg && msg.type === "typeInTerminal") {
+        if (!isTerminalCommand(msg)) {
+          vscode.window.showWarningMessage("Git Time Machine: copy this command instead; it has characters that aren't safe to type into a terminal.");
+          return;
+        }
+        const t = repoTerminal(repo.root);
+        t.show();
+        t.sendText(msg.cmd, false); // typed, not run: the user presses Enter
+        return;
+      }
+      if (isOpenDiffMessage(msg)) {
+        await openNativeDiff(repo, msg).catch((err) => vscode.window.showErrorMessage(`Git Time Machine: ${err.message}`));
         return;
       }
       if (!isRequest(msg)) return;
@@ -132,6 +269,53 @@ async function openPanel(dir, { query = "", hash = "" } = {}) {
       if (panels.get(repo.root) === entry) panels.delete(repo.root);
     }),
   );
+}
+
+// ------------------------------------------------------------------ live updates
+
+/**
+ * Listens to VS Code's built-in Git extension and tells open panels when their repository changes
+ * (commits, checkouts, staging, fetches), so the page refreshes at once instead of on its next poll.
+ */
+const gitWatcher = {
+  live: false,
+  timers: new Map(),
+  async start(context) {
+    const ext = vscode.extensions.getExtension("vscode.git");
+    if (!ext) return;
+    let api;
+    try {
+      api = (ext.isActive ? ext.exports : await ext.activate()).getAPI(1);
+    } catch {
+      return; // Git integration disabled: the page keeps polling
+    }
+    const watch = (r) => context.subscriptions.push(r.state.onDidChange(() => this.changed(r.rootUri.fsPath)));
+    api.repositories.forEach(watch);
+    context.subscriptions.push(api.onDidOpenRepository(watch));
+    this.live = true;
+    for (const entry of panels.values()) if (entry.ready) entry.panel.webview.postMessage({ type: "live" });
+  },
+  onChange: null,
+  changed(root) {
+    this.onChange?.(root);
+    for (const entry of panels.values()) {
+      if (!sameReal(root, entry.repo.root)) continue;
+      // Git reports several state changes per operation; one refresh is enough.
+      clearTimeout(this.timers.get(entry));
+      this.timers.set(entry, setTimeout(() => send(entry, { type: "changed" }), 300));
+    }
+  },
+};
+
+function sameReal(a, b) {
+  const real = (p) => {
+    try {
+      return fs.realpathSync.native(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  return path.relative(real(a), real(b)) === "";
 }
 
 /** Post to a panel's page now, or as soon as it has loaded. */
@@ -226,33 +410,86 @@ async function cmdOpenCommit(arg) {
   await openPanel(root, { hash: `#/commit/${hash}` });
 }
 
-/** Activity Bar sidebar quick-launch tree so Git Time Machine is always one click away. */
-function createLauncherProvider() {
+// ------------------------------------------------------------------ sidebar views
+
+/** An empty tree: the view shows its welcome content (native buttons) instead. */
+const emptyTree = { getChildren: () => [], getTreeItem: (item) => item };
+
+/** The Git repositories of the workspace folders, without duplicates. */
+async function workspaceRepos() {
+  const repos = [];
+  for (const f of vscode.workspace.workspaceFolders || []) {
+    if (f.uri.scheme !== "file") continue;
+    try {
+      const repo = await repoFor(f.uri.fsPath);
+      if (!repos.some((r) => r.root === repo.root)) repos.push(repo);
+    } catch {
+      /* not a repository */
+    }
+  }
+  return repos;
+}
+
+/**
+ * A sidebar tree of items per repository (Recent Commits, Stashes). With one repository the items
+ * are listed directly; with several, each repository is a group.
+ */
+function createRepoTree(itemsFor) {
   const emitter = new vscode.EventEmitter();
-  const makeItem = (label, description, icon, command) => {
-    const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
-    item.description = description;
-    item.iconPath = new vscode.ThemeIcon(icon);
-    item.command = { command, title: label };
-    return item;
-  };
   return {
     onDidChangeTreeData: emitter.event,
     refresh: () => emitter.fire(),
     dispose: () => emitter.dispose(),
-    getTreeItem: (item) => item,
-    getChildren: () => {
-      const { edit } = settings();
-      return [
-        makeItem("History & Commit Graph", "Browse branches & diffs", "git-commit", "gitTm.open"),
-        makeItem("Compare & Time Travel", "Step between two commits", "git-compare", "gitTm.openCompare"),
-        makeItem("Reflog Recovery", "Find lost commits", "history", "gitTm.openReflog"),
-        makeItem("Repository Insights", "Activity & contributors", "graph", "gitTm.openInsights"),
-        makeItem("Active File History", "Filter by current file", "file-code", "gitTm.openFileHistory"),
-        makeItem(edit ? "Mode: Edit mode" : "Mode: Read-only", "Configure settings", edit ? "edit" : "lock", "gitTm.openSettings"),
-      ];
+    getTreeItem: (node) => node.item,
+    async getChildren(node) {
+      if (node?.repo) return itemsFor(node.repo);
+      const repos = await workspaceRepos();
+      if (repos.length === 1) return itemsFor(repos[0]);
+      return repos.map((repo) => {
+        const item = new vscode.TreeItem(path.basename(repo.root), vscode.TreeItemCollapsibleState.Expanded);
+        item.iconPath = new vscode.ThemeIcon("repo");
+        item.tooltip = repo.root;
+        return { item, repo };
+      });
     },
   };
+}
+
+const openCommitCommand = (repo, hash, title) => ({ command: "gitTm.openCommit", title, arguments: [{ root: repo.root, hash }] });
+
+/** Recent Commits: the current branch's latest commits; each opens in Git Time Machine. */
+async function commitItems(repo) {
+  let commits = [];
+  try {
+    ({ commits } = await repo.log({ ref: "HEAD", limit: 50 }));
+  } catch {
+    return []; // no commits yet
+  }
+  return commits.map((c) => {
+    const item = new vscode.TreeItem(c.subject || "(no message)", vscode.TreeItemCollapsibleState.None);
+    const refs = c.refs.filter((r) => r.type !== "remote" && r.type !== "detached").map((r) => r.name);
+    item.description = `${refs.length ? `${refs.join(", ")} · ` : ""}${c.author}, ${shortAge(c.date)}`;
+    // Commit authors and subjects come from whoever made the commit: escaped, and the tooltip is untrusted.
+    item.tooltip = new vscode.MarkdownString(`**${escapeMarkdown(c.subject)}**\n\n${escapeMarkdown(c.author)} · ${escapeMarkdown(new Date(c.date * 1000).toLocaleString())}\n\n\`${c.hash.slice(0, 7)}\``);
+    item.iconPath = new vscode.ThemeIcon(c.parents.length > 1 ? "git-merge" : "git-commit");
+    item.command = openCommitCommand(repo, c.hash, "Open commit");
+    item.contextValue = "gitTm.commit";
+    return { item };
+  });
+}
+
+/** Stashes: each opens as a commit compared with where it was made. */
+async function stashItems(repo) {
+  const [{ stashes }, { stashLabel }] = await Promise.all([repo.info(), import(pathToFileURL(path.join(PUBLIC_DIR, "js", "ui.js")).href)]);
+  return stashes.map((st) => {
+    const l = stashLabel(st.message);
+    const item = new vscode.TreeItem(l.wip ? `WIP: ${l.text}` : l.text, vscode.TreeItemCollapsibleState.None);
+    item.description = `${st.ref}${l.branch ? ` · ${l.branch}` : ""} · ${shortAge(st.date)}`;
+    item.tooltip = `${st.ref}: ${st.message}`;
+    item.iconPath = new vscode.ThemeIcon("archive");
+    item.command = openCommitCommand(repo, st.hash, "Open stash");
+    return { item };
+  });
 }
 
 /** Subtle inline blame annotation on the active editor line with hover links into Git Time Machine. */
@@ -379,7 +616,17 @@ function createInlineBlameController() {
 }
 
 function activate(context) {
-  const launcher = createLauncherProvider();
+  const commitsTree = createRepoTree(commitItems);
+  const stashesTree = createRepoTree(stashItems);
+  let viewTimer;
+  const refreshViews = () => {
+    clearTimeout(viewTimer);
+    viewTimer = setTimeout(() => {
+      commitsTree.refresh();
+      stashesTree.refresh();
+    }, 400);
+  };
+  gitWatcher.onChange = refreshViews;
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBar.text = "$(history) Git TM";
   statusBar.tooltip = "Open Git Time Machine";
@@ -389,13 +636,25 @@ function activate(context) {
 
   const blame = createInlineBlameController();
   blame.schedule(vscode.window.activeTextEditor);
+  gitWatcher.start(context);
 
   context.subscriptions.push(
     statusBar,
-    launcher,
+    commitsTree,
+    stashesTree,
     blame,
-    vscode.window.registerTreeDataProvider("gitTm.launcher", launcher),
-    vscode.window.registerTreeDataProvider("gitTm.scmLauncher", launcher),
+    vscode.workspace.registerTextDocumentContentProvider(DIFF_SCHEME, diffContentProvider),
+    vscode.window.registerWebviewPanelSerializer("gitTm", panelSerializer),
+    vscode.window.registerTreeDataProvider("gitTm.launcher", emptyTree),
+    vscode.window.registerTreeDataProvider("gitTm.scmLauncher", emptyTree),
+    vscode.window.registerTreeDataProvider("gitTm.commits", commitsTree),
+    vscode.window.registerTreeDataProvider("gitTm.stashes", stashesTree),
+    vscode.commands.registerCommand("gitTm.refreshViews", () => {
+      repoCache.clear();
+      commitsTree.refresh();
+      stashesTree.refresh();
+    }),
+    vscode.workspace.onDidChangeWorkspaceFolders(refreshViews),
     vscode.commands.registerCommand("gitTm.open", (arg) => cmdOpen(arg, "")),
     vscode.commands.registerCommand("gitTm.openCompare", (arg) => cmdOpen(arg, "#/compare")),
     vscode.commands.registerCommand("gitTm.openReflog", (arg) => cmdOpen(arg, "#/reflog")),
@@ -414,7 +673,6 @@ function activate(context) {
     vscode.workspace.onDidChangeConfiguration(async (e) => {
       if (e.affectsConfiguration("gitTm.showStatusBarItem")) syncStatusBar();
       if (e.affectsConfiguration("gitTm.inlineBlame")) blame.refresh();
-      if (e.affectsConfiguration("gitTm.enableEditMode")) launcher.refresh();
       if (!["gitTm.enableEditMode", "gitTm.avatars", "gitTm.showEmails"].some((k) => e.affectsConfiguration(k))) return;
       for (const entry of panels.values()) {
         entry.handler = await makeHandler(entry.repo);

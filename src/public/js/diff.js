@@ -1,6 +1,6 @@
 // Changed-file list with lazily loaded, unified or side-by-side diffs.
 
-import { api, html, raw, esc, icons, plural, storage, $, $$, loading, errorBox, WORKTREE } from "./ui.js";
+import { api, html, raw, esc, icons, plural, storage, $, $$, loading, errorBox, WORKTREE, INDEX } from "./ui.js";
 import { detectLanguage, highlightLine } from "./highlight.js";
 
 const STATUS = {
@@ -284,7 +284,7 @@ export async function mountChanges(el, opts) {
 
   function draw({ preserve = false, openPaths = null } = {}) {
     const { files, additions, deletions } = state.data;
-    const emptyMsg = `<div class="empty"><strong>No changes</strong><span>${state.ws ? "Only whitespace differs." : "Both sides have identical trees."}</span></div>`;
+    const emptyMsg = String(html`<div class="empty"><strong>${opts.emptyTitle || "No changes"}</strong><span>${state.ws ? "Only whitespace differs." : opts.emptyDetail || "Both sides have identical trees."}</span></div>`);
     if (!files.length && !preserve && !state.ws) {
       el.innerHTML = emptyMsg;
       return;
@@ -368,7 +368,8 @@ export async function mountChanges(el, opts) {
     const f = state.data.files[Number(sec.dataset.i)];
     const res = sec._res;
     const tools = html`<div class="file-tools">
-        ${to !== WORKTREE && f.status !== "D" && opts.onOpenFile ? html`<button class="btn btn-sm btn-ghost" data-act="open-file">View file</button>` : ""}
+        ${to !== WORKTREE && to !== INDEX && f.status !== "D" && opts.onOpenFile ? html`<button class="btn btn-sm btn-ghost" data-act="open-file">View file</button>` : ""}
+        ${globalThis.gitTmBridge?.openDiff ? html`<button class="btn btn-sm btn-ghost" data-act="open-diff" title="Open this change in VS Code's diff editor">${raw(icons.compare)} Open diff</button>` : ""}
         ${f.status !== "D" && globalThis.gitTmBridge?.openFile ? html`<button class="btn btn-sm btn-ghost" data-act="open-editor" title="Open current file in VS Code">${raw(icons.external)} Open in Editor</button>` : ""}
         ${opts.onFileHistory ? html`<button class="btn btn-sm btn-ghost" data-act="file-history">${raw(icons.history)} History</button>` : ""}
         ${f.binary ? "" : html`<button class="btn btn-sm btn-ghost" data-act="full" aria-pressed="${sec._full}">${sec._full ? "Show changes only" : "Show full file"}</button>`}
@@ -412,6 +413,9 @@ export async function mountChanges(el, opts) {
         return opts.onOpenFile(f.path, to);
       case "open-editor":
         return globalThis.gitTmBridge?.openFile(f.path);
+      case "open-diff":
+        // The original endpoints: "" (a root commit's parent) must stay empty, not become the empty-tree id.
+        return globalThis.gitTmBridge?.openDiff({ from, to, path: f.path, oldPath: f.oldPath, status: f.status });
       case "file-history":
         return opts.onFileHistory(f.path);
     }

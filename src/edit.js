@@ -16,10 +16,14 @@ import path from "node:path";
 import { git, checkRev, GitError } from "./git.js";
 import { canonicalPath, samePath } from "./paths.js";
 
-export const EDIT_OPS = ["reword", "author", "squash", "drop", "revert"];
+export const EDIT_OPS = ["reword", "author", "squash", "drop", "revert", "cherry-pick", "branch", "tag", "checkout"];
 
 /** Operations whose result has the same final tree, so the index and working tree never change. */
 const TREE_PRESERVING = new Set(["reword", "author", "squash"]);
+/** Operations that add a commit on top instead of rewriting, so pushed history is never changed. */
+const ADDING = new Set(["revert", "cherry-pick"]);
+/** Operations that create a new ref instead of moving one. */
+const CREATING = new Set(["branch", "tag"]);
 const MAX_REPLAY = 2000;
 const MAX_MESSAGE = 32 * 1024;
 const MAX_LOG = 200;
@@ -184,10 +188,127 @@ async function checkedOutElsewhere(repo, branch) {
  *   that hides emails, never has to send the address).
  *   date is Unix seconds; the original time zone offset is kept.
  */
+/** Where a ref points, or null if it doesn't exist. */
+async function refTip(repo, ref) {
+  const out = await tryRun(repo, ["rev-parse", "--verify", "--quiet", ref]);
+  return out ? out.trim() : null;
+}
+
+/** HEAD as { branch, sha }: branch is null when detached. */
+async function headState(repo) {
+  const [branch, sha] = await Promise.all([currentBranch(repo), tryRun(repo, ["rev-parse", "--verify", "--quiet", "HEAD"])]);
+  return { branch: branch || null, sha: sha ? sha.trim() : null };
+}
+
+/** True when tracked files have staged or unstaged changes (untracked files don't count: git refuses to overwrite them). */
+async function hasTrackedChanges(repo) {
+  const out = await run(repo, ["status", "--porcelain=v1", "--untracked-files=no", "-z"]);
+  return out.length > 0;
+}
+
+/** A new branch or tag name, checked the way git checks it. */
+async function checkNewRefName(repo, kind, name) {
+  if (typeof name !== "string" || !name.trim()) fail(`Give the new ${kind} a name`);
+  name = name.trim();
+  if (name.length > 255 || name.startsWith("-")) fail(`Invalid ${kind} name: ${name.slice(0, 80)}`);
+  const args = kind === "branch" ? ["check-ref-format", "--branch", name] : ["check-ref-format", `refs/tags/${name}`];
+  try {
+    await run(repo, args);
+  } catch {
+    fail(`Invalid ${kind} name: ${name.slice(0, 80)}`);
+  }
+  return name;
+}
+
+/** Plan creating a branch or a (lightweight) tag at a commit. Nothing existing moves. */
+async function planCreateRef(repo, op, kind) {
+  const target = await repo.resolve(checkRev(String(op.commit ?? "")));
+  if (!SHA.test(target)) fail("Pick a commit");
+  const name = await checkNewRefName(repo, kind, op.name);
+  const ref = `refs/${kind === "branch" ? "heads" : "tags"}/${name}`;
+  if (await refTip(repo, ref)) fail(`A ${kind} named ${name} already exists`, 409);
+  const tc = await readCommit(repo, target);
+  return {
+    type: kind,
+    name,
+    branch: kind === "branch" ? name : null,
+    ref,
+    oldTip: null,
+    newTip: target,
+    target,
+    targetSubject: tc.subject,
+    rewritten: [],
+    added: [],
+    treePreserving: true,
+    pushed: [],
+    otherRefs: { branches: [], tags: [] },
+    signed: 0,
+    warnings: [],
+    checkedOut: false,
+    summary: `Create ${kind} ${name} at "${tc.subject}". Nothing else changes.`,
+  };
+}
+
+/**
+ * Plan switching the working tree to a local branch (op.branch) or to a commit with a detached HEAD.
+ * Refused while tracked files have changes, so switching can never carry or lose uncommitted work.
+ */
+async function planCheckout(repo, op) {
+  if (repo.bare) fail("Bare repositories have no working tree to switch.");
+  const from = await headState(repo);
+  let to;
+  if (op.branch) {
+    const branch = checkBranchName(op.branch);
+    const sha = await branchTip(repo, branch);
+    if (!sha) fail(`No local branch named ${branch}`, 404);
+    if (from.branch === branch) fail(`You're already on ${branch}.`);
+    const elsewhere = await checkedOutElsewhere(repo, branch);
+    if (elsewhere) fail(`${branch} is checked out in another worktree (${elsewhere}).`, 409);
+    to = { branch, sha };
+  } else {
+    const sha = await repo.resolve(checkRev(String(op.commit ?? "")));
+    if (!SHA.test(sha)) fail("Pick a commit");
+    if (!from.branch && from.sha === sha) fail("You're already on this commit.");
+    to = { branch: null, sha };
+  }
+  if (await hasTrackedChanges(repo)) fail("You have uncommitted changes. Commit or stash them first, so switching can't lose them.", 409);
+  const tc = await readCommit(repo, to.sha);
+  const warnings = [];
+  if (!to.branch) warnings.push("You'll be on a detached HEAD: new commits won't be on any branch until you create one.");
+  if (!from.branch && from.sha) {
+    const kept = await repo.containedIn(from.sha);
+    if (!kept.branches.length && !kept.tags.length && !kept.remotes.length) {
+      warnings.push("The commit you're on now isn't on any branch or tag. git-tm keeps a backup of it, so it isn't lost.");
+    }
+  }
+  return {
+    type: "checkout",
+    branch: to.branch,
+    ref: "HEAD",
+    from,
+    to,
+    oldTip: from.sha,
+    newTip: to.sha,
+    target: to.sha,
+    targetSubject: tc.subject,
+    rewritten: [],
+    added: [],
+    treePreserving: false,
+    pushed: [],
+    otherRefs: { branches: [], tags: [] },
+    signed: 0,
+    warnings,
+    checkedOut: true,
+    summary: to.branch ? `Switch to ${to.branch}.` : `Check out "${tc.subject}" with a detached HEAD.`,
+  };
+}
+
 export async function planEdit(repo, op = {}) {
   const type = op.type;
   if (!EDIT_OPS.includes(type)) fail(`Unknown edit: ${String(type).slice(0, 40)}`);
   await assertIdle(repo);
+  if (CREATING.has(type)) return planCreateRef(repo, op, type);
+  if (type === "checkout") return planCheckout(repo, op);
 
   const branch = op.branch ? checkBranchName(op.branch) : await currentBranch(repo);
   if (!branch) fail("HEAD is detached. Pick a branch to edit.");
@@ -198,7 +319,9 @@ export async function planEdit(repo, op = {}) {
   const target = await repo.resolve(checkRev(String(op.commit ?? "")));
   if (!SHA.test(target)) fail("Pick a commit to edit");
   const onBranch = await run(repo, ["merge-base", "--is-ancestor", target, oldTip], { allowExit: [1] });
-  if (onBranch.code !== 0) fail(`That commit isn't on ${branch}.`);
+  if (type === "cherry-pick") {
+    if (onBranch.code === 0) fail(`That commit is already on ${branch}.`);
+  } else if (onBranch.code !== 0) fail(`That commit isn't on ${branch}.`);
 
   const tc = await readCommit(repo, target);
   const plan = {
@@ -218,6 +341,22 @@ export async function planEdit(repo, op = {}) {
     warnings: [],
     checkedOut: !repo.bare && (await currentBranch(repo)) === branch,
   };
+
+  if (type === "cherry-pick") {
+    await requireMergeTree(repo, "Cherry-pick");
+    if (tc.parents.length !== 1) fail(tc.parents.length ? "Merge commits can't be cherry-picked here yet." : "The first commit can't be cherry-picked.");
+    requireAuthor(tc);
+    const tipCommit = await readCommit(repo, oldTip);
+    // Apply the commit's own change (parent -> commit) on top of the branch tip.
+    const tree = await mergeTree(repo, tc.parents[0], oldTip, target, "Cherry-picking this commit");
+    if (tree === tipCommit.tree) fail(`Nothing to cherry-pick: those changes are already on ${branch}.`);
+    // Like `git cherry-pick -x`: keep the author and message, and record where the commit came from.
+    const message = checkMessage(`${tc.message.replace(/\s+$/, "")}\n\n(cherry picked from commit ${target})`);
+    plan.newTip = await commitTree(repo, { tree, parents: [oldTip], message, author: tc.author });
+    plan.added.push({ new: plan.newTip, subject: tc.subject });
+    plan.summary = `Copy "${tc.subject}" onto ${branch} as a new commit. No history is rewritten.`;
+    return plan;
+  }
 
   if (type === "revert") {
     await requireMergeTree(repo, "Revert");
@@ -333,6 +472,14 @@ export async function planEdit(repo, op = {}) {
 
 function checkPlan(plan) {
   if (!plan || !EDIT_OPS.includes(plan.type)) fail("Invalid edit plan");
+  if (CREATING.has(plan.type)) {
+    if (!SHA.test(plan.newTip) || plan.ref !== `refs/${plan.type === "branch" ? "heads" : "tags"}/${plan.name}`) fail("Invalid edit plan");
+    return;
+  }
+  if (plan.type === "checkout") {
+    if (!plan.to || !SHA.test(plan.to.sha) || (plan.to.branch !== null && checkBranchName(plan.to.branch) !== plan.to.branch)) fail("Invalid edit plan");
+    return;
+  }
   checkBranchName(plan.branch);
   if (plan.ref !== `refs/heads/${plan.branch}`) fail("Invalid edit plan");
   if (!SHA.test(plan.oldTip) || !SHA.test(plan.newTip)) fail("Invalid edit plan");
@@ -410,10 +557,68 @@ async function removeBackup(repo, id) {
 }
 
 /** Apply a plan from planEdit(). Returns { id, branch, oldTip, newTip }. */
+/** Switch HEAD to { branch } or a detached { sha }; refuses while tracked files have changes. */
+async function switchTo(repo, to, label) {
+  if (await hasTrackedChanges(repo)) fail("You have uncommitted changes. Commit or stash them first, so switching can't lose them.", 409);
+  const args = to.branch ? ["switch", "--no-guess", to.branch] : ["switch", "--detach", to.sha];
+  try {
+    await run(repo, args, { env: { GIT_REFLOG_ACTION: label } });
+  } catch (e) {
+    fail(`Couldn't switch: ${e.message}`, 409);
+  }
+}
+
+const sameHead = (a, b) => (a.branch || null) === (b.branch || null) && a.sha === b.sha;
+const refLabel = (plan) => (plan.type === "tag" ? `tag ${plan.name}` : plan.name);
+
 export async function applyEdit(repo, plan, { allowPushed = false } = {}) {
   checkPlan(plan);
   await assertIdle(repo);
-  const rewriting = plan.type !== "revert";
+  const time = Math.floor(Date.now() / 1000);
+
+  if (CREATING.has(plan.type)) {
+    const id = newId();
+    // The backup keeps the uniform "every logged edit has its backup" rule (and the commit alive).
+    await createBackup(repo, id, plan.newTip);
+    try {
+      await run(repo, ["update-ref", "-m", `git-tm: create ${plan.type} (backup ${id})`, plan.ref, plan.newTip, ""]);
+    } catch {
+      await removeBackup(repo, id);
+      fail(`A ${plan.type} named ${plan.name} already exists`, 409);
+    }
+    const entry = { id, kind: "create", ref: plan.ref, branch: plan.branch, label: refLabel(plan), op: plan.type, summary: plan.summary, oldTip: null, newTip: plan.newTip, time };
+    await writeLog(repo, [...(await readLog(repo)), entry]);
+    return { id, branch: plan.branch, ref: plan.ref, oldTip: null, newTip: plan.newTip };
+  }
+
+  if (plan.type === "checkout") {
+    if (!sameHead(await headState(repo), plan.from)) fail("HEAD moved since this was previewed. Preview it again.", 409);
+    const id = newId();
+    if (plan.from.sha) await createBackup(repo, id, plan.from.sha);
+    try {
+      await switchTo(repo, plan.to, `git-tm: checkout (backup ${id})`);
+    } catch (e) {
+      await removeBackup(repo, id);
+      throw e;
+    }
+    const entry = {
+      id,
+      kind: "checkout",
+      branch: plan.to.branch,
+      label: plan.to.branch || plan.to.sha.slice(0, 7),
+      op: "checkout",
+      summary: plan.summary,
+      from: plan.from,
+      to: plan.to,
+      oldTip: plan.from.sha,
+      newTip: plan.to.sha,
+      time,
+    };
+    await writeLog(repo, [...(await readLog(repo)), entry]);
+    return { id, branch: plan.to.branch, oldTip: plan.from.sha, newTip: plan.to.sha };
+  }
+
+  const rewriting = !ADDING.has(plan.type);
   if (rewriting && plan.pushed?.length && !allowPushed) {
     fail("These commits are already on a remote. Confirm that you want to rewrite shared history.", 409);
   }
@@ -433,7 +638,7 @@ export async function applyEdit(repo, plan, { allowPushed = false } = {}) {
     await removeBackup(repo, id);
     throw e;
   }
-  const entry = { id, branch: plan.branch, op: plan.type, summary: plan.summary || "", oldTip: plan.oldTip, newTip: plan.newTip, time: Math.floor(Date.now() / 1000) };
+  const entry = { id, kind: "move", branch: plan.branch, op: plan.type, summary: plan.summary || "", oldTip: plan.oldTip, newTip: plan.newTip, time };
   await writeLog(repo, [...(await readLog(repo)), entry]);
   return { id, branch: plan.branch, oldTip: plan.oldTip, newTip: plan.newTip };
 }
@@ -452,11 +657,28 @@ export async function listBackups(repo) {
     if (!tips.has(branch)) tips.set(branch, await branchTip(repo, branch));
     return tips.get(branch);
   };
+  const head = await headState(repo);
   const out = [];
   for (const e of (await readLog(repo)).reverse()) {
-    if (present.get(e.id) !== e.oldTip) continue;
-    const current = await tipOf(e.branch);
-    out.push({ ...e, current, canUndo: current === e.newTip });
+    const kind = e.kind || "move";
+    // Every entry keeps a backup of the commit it protects: the old tip, or the new ref's target.
+    if (present.get(e.id) !== (e.oldTip ?? e.newTip)) continue;
+    let current;
+    let canUndo;
+    if (kind === "create") {
+      current = await refTip(repo, e.ref);
+      canUndo = current === e.newTip && !(e.ref === `refs/heads/${head.branch}`);
+    } else if (kind === "delete") {
+      current = await refTip(repo, e.ref);
+      canUndo = current === null;
+    } else if (kind === "checkout") {
+      current = head.sha;
+      canUndo = Boolean(e.to) && sameHead(head, e.to);
+    } else {
+      current = await tipOf(e.branch);
+      canUndo = current === e.newTip;
+    }
+    out.push({ ...e, kind, current, canUndo });
   }
   return out;
 }
@@ -471,10 +693,68 @@ export async function undoEdit(repo, id, { newBranch } = {}) {
   await assertIdle(repo);
   const entry = (await readLog(repo)).find((e) => e.id === id);
   if (!entry) fail("No such edit", 404);
+  const kind = entry.kind || "move";
   const backup = await tryRun(repo, ["rev-parse", "--verify", "--quiet", `${BACKUP_PREFIX}${id}^{commit}`]);
-  if (!backup || backup.trim() !== entry.oldTip) fail("The backup for this edit is gone", 404);
+  if (!backup || backup.trim() !== (entry.oldTip ?? entry.newTip)) fail("The backup for this edit is gone", 404);
+  const restoring = newBranch !== undefined && newBranch !== null && newBranch !== "";
+  if (restoring && kind !== "move") fail("Only history edits can be restored as a new branch.");
+  const time = Math.floor(Date.now() / 1000);
 
-  if (newBranch !== undefined && newBranch !== null && newBranch !== "") {
+  if (kind === "create" || kind === "delete") {
+    // Undo a created ref by deleting it, or redo it by creating it again: both only if nothing changed since.
+    const current = await refTip(repo, entry.ref);
+    const undoId = newId();
+    if (kind === "create") {
+      if (current !== entry.newTip) fail(`${entry.label} has moved or is gone, so it isn't deleted.`, 409);
+      if (entry.ref.startsWith("refs/heads/")) {
+        const name = entry.ref.slice(11);
+        if ((await currentBranch(repo)) === name) fail(`${name} is checked out. Switch to another branch first.`, 409);
+        const elsewhere = await checkedOutElsewhere(repo, name);
+        if (elsewhere) fail(`${name} is checked out in another worktree (${elsewhere}).`, 409);
+      }
+      await createBackup(repo, undoId, entry.newTip);
+      try {
+        await run(repo, ["update-ref", "-m", `git-tm: undo ${id} (backup ${undoId})`, "-d", entry.ref, entry.newTip]);
+      } catch {
+        await removeBackup(repo, undoId);
+        fail(`${entry.label} changed, so it isn't deleted.`, 409);
+      }
+      const undo = { id: undoId, kind: "delete", ref: entry.ref, branch: entry.branch, label: entry.label, op: "undo", summary: `Undo: ${entry.summary}`, oldTip: entry.newTip, newTip: null, time };
+      await writeLog(repo, [...(await readLog(repo)), undo]);
+      return { id: undoId, branch: entry.branch, newTip: entry.newTip };
+    }
+    if (current !== null) fail(`${entry.label} exists again, so it isn't recreated.`, 409);
+    await createBackup(repo, undoId, entry.oldTip);
+    try {
+      await run(repo, ["update-ref", "-m", `git-tm: undo ${id} (backup ${undoId})`, entry.ref, entry.oldTip, ""]);
+    } catch {
+      await removeBackup(repo, undoId);
+      fail(`${entry.label} exists again, so it isn't recreated.`, 409);
+    }
+    const redo = { id: undoId, kind: "create", ref: entry.ref, branch: entry.branch, label: entry.label, op: "undo", summary: `Undo: ${entry.summary}`, oldTip: null, newTip: entry.oldTip, time };
+    await writeLog(repo, [...(await readLog(repo)), redo]);
+    return { id: undoId, branch: entry.branch, newTip: entry.oldTip };
+  }
+
+  if (kind === "checkout") {
+    // Switch back to where HEAD was, but only if nobody moved HEAD since.
+    if (!entry.to || !entry.from || !sameHead(await headState(repo), entry.to)) fail("HEAD moved since this checkout. Switch back yourself.", 409);
+    if (entry.from.branch && !(await branchTip(repo, entry.from.branch))) fail(`${entry.from.branch} no longer exists.`, 409);
+    const undoId = newId();
+    await createBackup(repo, undoId, entry.to.sha);
+    const back = entry.from.branch ? { branch: entry.from.branch, sha: await branchTip(repo, entry.from.branch) } : { branch: null, sha: entry.from.sha };
+    try {
+      await switchTo(repo, back, `git-tm: undo ${id} (backup ${undoId})`);
+    } catch (e) {
+      await removeBackup(repo, undoId);
+      throw e;
+    }
+    const undo = { id: undoId, kind: "checkout", branch: back.branch, label: back.branch || back.sha.slice(0, 7), op: "undo", summary: `Undo: ${entry.summary}`, from: entry.to, to: back, oldTip: entry.to.sha, newTip: back.sha, time };
+    await writeLog(repo, [...(await readLog(repo)), undo]);
+    return { id: undoId, branch: back.branch, newTip: back.sha };
+  }
+
+  if (restoring) {
     if (typeof newBranch !== "string" || newBranch.startsWith("-") || newBranch.length > 255) fail("Invalid branch name");
     try {
       await run(repo, ["check-ref-format", "--branch", newBranch]);
@@ -509,7 +789,7 @@ export async function undoEdit(repo, id, { newBranch } = {}) {
     await removeBackup(repo, undoId);
     throw e;
   }
-  const undo = { id: undoId, branch: entry.branch, op: "undo", summary: `Undo: ${entry.summary}`, oldTip: entry.newTip, newTip: entry.oldTip, time: Math.floor(Date.now() / 1000) };
+  const undo = { id: undoId, kind: "move", branch: entry.branch, op: "undo", summary: `Undo: ${entry.summary}`, oldTip: entry.newTip, newTip: entry.oldTip, time };
   await writeLog(repo, [...(await readLog(repo)), undo]);
   return { id: undoId, branch: entry.branch, newTip: entry.oldTip };
 }

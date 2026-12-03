@@ -38,7 +38,8 @@
   ],
   "main": "./extension.cjs",
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:gitTm"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -61,13 +62,22 @@
       "gitTm": [
         {
           "id": "gitTm.launcher",
-          "name": "Quick Launch"
+          "name": "Explore"
+        },
+        {
+          "id": "gitTm.commits",
+          "name": "Recent Commits"
+        },
+        {
+          "id": "gitTm.stashes",
+          "name": "Stashes"
         }
       ],
       "scm": [
         {
           "id": "gitTm.scmLauncher",
-          "name": "Git Time Machine"
+          "name": "Git Time Machine",
+          "visibility": "collapsed"
         }
       ]
     },
@@ -76,7 +86,10 @@
         "command": "gitTm.open",
         "title": "Open Git Time Machine",
         "category": "Git Time Machine",
-        "icon": "$(history)"
+        "icon": {
+          "light": "media/gittm-light.svg",
+          "dark": "media/gittm-dark.svg"
+        }
       },
       {
         "command": "gitTm.openCompare",
@@ -112,6 +125,12 @@
         "title": "Open Settings",
         "category": "Git Time Machine",
         "icon": "$(gear)"
+      },
+      {
+        "command": "gitTm.refreshViews",
+        "title": "Refresh",
+        "category": "Git Time Machine",
+        "icon": "$(refresh)"
       }
     ],
     "menus": {
@@ -151,6 +170,22 @@
         {
           "command": "gitTm.openCommit",
           "when": "false"
+        },
+        {
+          "command": "gitTm.refreshViews",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "gitTm.open",
+          "when": "view == gitTm.commits",
+          "group": "navigation@1"
+        },
+        {
+          "command": "gitTm.refreshViews",
+          "when": "view == gitTm.commits || view == gitTm.stashes",
+          "group": "navigation@2"
         }
       ]
     },
@@ -184,6 +219,34 @@
           "markdownDescription": "Show author avatars from GitHub and Gravatar. Turn off to make no requests to those sites."
         }
       }
-    }
+    },
+    "viewsWelcome": [
+      {
+        "view": "gitTm.launcher",
+        "contents": "[Open History](command:gitTm.open)\n[Compare & Time Travel](command:gitTm.openCompare)\n[Reflog](command:gitTm.openReflog) · [Insights](command:gitTm.openInsights) · [File History](command:gitTm.openFileHistory)"
+      },
+      {
+        "view": "gitTm.launcher",
+        "contents": "Read-only: nothing here changes your repository. [Turn on edit mode](command:gitTm.openSettings) to reword, squash, check out, branch or cherry-pick, with a preview and undo.",
+        "when": "!config.gitTm.enableEditMode"
+      },
+      {
+        "view": "gitTm.launcher",
+        "contents": "Edit mode is on: every change is previewed first and can be undone. [Settings](command:gitTm.openSettings)",
+        "when": "config.gitTm.enableEditMode"
+      },
+      {
+        "view": "gitTm.commits",
+        "contents": "No commits to show. Open a folder with a Git repository.\n[Open Folder](command:workbench.action.files.openFolder)"
+      },
+      {
+        "view": "gitTm.stashes",
+        "contents": "No stashes. Changes you put aside with git stash show up here."
+      },
+      {
+        "view": "gitTm.scmLauncher",
+        "contents": "[Open Git Time Machine](command:gitTm.open)\n[File History](command:gitTm.openFileHistory) · [Compare](command:gitTm.openCompare) · [Reflog](command:gitTm.openReflog)"
+      }
+    ]
   }
 }

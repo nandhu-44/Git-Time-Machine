@@ -144,6 +144,7 @@ export function createApiHandler(repo, { avatars = true, emails = true, edit = f
         branch: body.branch || undefined,
         message: body.message,
         author: body.author,
+        name: body.name,
       });
       const now = Date.now();
       for (const [k, v] of plans) if (v.expires < now) plans.delete(k);

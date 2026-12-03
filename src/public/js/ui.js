@@ -1,6 +1,17 @@
 // Shared helpers: API access, escaping, formatting, avatars, toasts.
 
 export const WORKTREE = "WORKTREE";
+export const INDEX = "INDEX";
+
+/**
+ * How to show a stash: "WIP on main: 1a2b3c4 Fix it" (git's default) or "On main: my note" (with -m).
+ * Returns { branch, text, wip }.
+ */
+export function stashLabel(message) {
+  const m = String(message || "").match(/^(WIP on|On) ([^:]+): (?:[0-9a-f]{7,64} )?(.*)$/);
+  if (!m) return { branch: "", text: message || "(no message)", wip: false };
+  return { branch: m[2], text: m[3] || "(no message)", wip: m[1] === "WIP on" };
+}
 
 const avatarMap = Object.create(null);
 
@@ -222,6 +233,7 @@ export const icons = {
   history: '<svg viewBox="0 0 16 16" class="i"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2M8 5v3.2l2 1.3"/></svg>',
   compare: '<svg viewBox="0 0 16 16" class="i"><circle cx="4" cy="4" r="1.5"/><circle cx="12" cy="12" r="1.5"/><path d="M4 5.5V10a2 2 0 0 0 2 2h4M12 10.5V6a2 2 0 0 0-2-2H6"/></svg>',
   dot: '<svg viewBox="0 0 16 16" class="i"><circle cx="8" cy="8" r="2.5" fill="currentColor"/></svg>',
+  stash: '<svg viewBox="0 0 16 16" class="i"><path d="M2.5 5.5h11v7.5h-11z M1.5 3h13v2.5h-13z M6.5 8.5h3"/></svg>',
 };
 
 // ------------------------------------------------------------------ toasts

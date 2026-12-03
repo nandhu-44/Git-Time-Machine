@@ -1,4 +1,4 @@
-import { api, html, raw, $, $$, icons, toast, storage, copyText, openContextMenu, clearAvatars, historyWriteState, WORKTREE } from "./ui.js";
+import { api, html, raw, $, $$, icons, toast, storage, copyText, openContextMenu, clearAvatars, historyWriteState, stashLabel, relTime, fullDate, WORKTREE } from "./ui.js";
 import { createHistory } from "./history.js";
 import { parseQuery, filterToQuery } from "./query.js";
 import { createCompare } from "./compare.js";
@@ -168,6 +168,13 @@ function renderSidebar() {
     ([name, list]) => html`<div class="side-group">${list.map((rb) => refItem({ ref: rb.name, label: rb.name, icon: icons.remote }))}</div>`,
   );
 
+  const stashes = (r.stashes || []).filter((s) => match(s.message) || match(s.ref));
+  const stashItems = stashes.map((s) => {
+    const l = stashLabel(s.message);
+    return html`<a class="side-item stash" href="#/commit/${s.hash}" title="${s.ref}${l.branch ? ` on ${l.branch}` : ""} · ${fullDate(s.date)}">
+      ${raw(icons.stash)}<span class="label">${l.wip ? html`<span class="muted">WIP</span> ` : ""}${l.text}</span><span class="count">${relTime(s.date)}</span></a>`;
+  });
+
   const tagItems = tags.slice(0, 500).map((t) =>
     refItem({ ref: t.name, label: t.name, icon: icons.tag, title: t.message ? `${t.name}: ${t.message}` : t.name }),
   );
@@ -180,12 +187,13 @@ function renderSidebar() {
     : html`<div class="empty small"><span>This repository has no commits yet.</span></div>`;
 
   $("#sidebar").innerHTML = String(html`
-    <div class="side-filter"><input id="ref-filter" type="search" placeholder="Filter branches and tags" value="${q}" autocomplete="off" spellcheck="false" aria-label="Filter branches and tags"></div>
+    <div class="side-filter"><input id="ref-filter" type="search" placeholder="Filter branches, tags, stashes" value="${q}" autocomplete="off" spellcheck="false" aria-label="Filter branches, tags and stashes"></div>
     <div class="side-scroll">
       ${head}
       ${r.branches.length ? section("branches", "Branches", r.branches.length, branchItems.length ? branchItems : html`<div class="side-none">No match</div>`) : ""}
       ${r.remotes.length ? section("remotes", "Remotes", r.remotes.length, remoteBody.length ? remoteBody : html`<div class="side-none">No match</div>`) : ""}
       ${r.tags.length ? section("tags", "Tags", r.tags.length, tagItems.length ? tagItems : html`<div class="side-none">No match</div>`) : ""}
+      ${(r.stashes || []).length ? section("stashes", "Stashes", r.stashes.length, stashItems.length ? stashItems : html`<div class="side-none">No match</div>`) : ""}
     </div>
     <div class="side-foot">${r.gitVersion ? `git ${r.gitVersion}` : ""}</div>`);
 
@@ -217,7 +225,7 @@ function onSidebarClick(e) {
   }
   const item = e.target.closest("[data-ref]");
   if (item) app.setRef(item.dataset.ref || null);
-  if (e.target.closest(".worktree")) closeSidebar();
+  if (e.target.closest(".worktree, .stash")) closeSidebar();
 }
 
 function closeSidebar() {
@@ -445,6 +453,10 @@ async function boot() {
     if (e.target.id === "ref-filter") renderSidebar();
   });
   $("#sidebar-toggle").addEventListener("click", () => document.body.classList.toggle("sidebar-open"));
+  // The slide-out branch panel (narrow windows, VS Code) closes when you click anywhere else.
+  document.addEventListener("pointerdown", (e) => {
+    if (document.body.classList.contains("sidebar-open") && !e.target.closest("#sidebar, #sidebar-toggle")) closeSidebar();
+  });
   $("#fetch-btn").addEventListener("click", onFetch);
   $("#theme-btn").addEventListener("click", cycleTheme);
   $("#help-btn").addEventListener("click", () => $("#help").showModal());
@@ -466,9 +478,16 @@ async function boot() {
   app.views.insights = createInsights(app);
   route();
 
-  setInterval(poll, 3000);
+  let pollTimer = setInterval(poll, 3000);
   poll();
   document.addEventListener("visibilitychange", poll);
+  // VS Code extension: its Git integration reports changes as they happen, so check right away and
+  // keep the timer only as a slow fallback.
+  window.addEventListener("gtm-changed", () => poll());
+  window.addEventListener("gtm-live", () => {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(poll, 15000);
+  });
 
   // VS Code extension: open filtered (File History), jump to a view/commit, retarget an open panel, or pick up changed settings.
   const applyQuery = (q) => {

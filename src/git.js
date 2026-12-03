@@ -8,6 +8,8 @@ import { lstat, readFile, readlink, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 
 export const WORKTREE = "WORKTREE";
+/** The staging area: compare a commit with it (staged changes) or it with WORKTREE (changes not staged). */
+export const INDEX = "INDEX";
 
 const GLOBAL_ARGS = [
   "--no-pager",
@@ -263,9 +265,9 @@ class Repo {
 
   /** Resolve any revision to a full commit id (or WORKTREE). */
   async resolve(rev) {
-    if (rev === WORKTREE) {
+    if (rev === WORKTREE || rev === INDEX) {
       if (this.bare) throw new GitError("Bare repositories have no working tree", 400);
-      return WORKTREE;
+      return rev;
     }
     checkRev(rev);
     const out = await tryGit(this.root, ["rev-parse", "--verify", "--quiet", `${rev}^{commit}`]);
@@ -280,7 +282,7 @@ class Repo {
   // ---------------------------------------------------------- overview
 
   async info() {
-    const [branch, head, refsOut, remoteUrl, statusOut, version] = await Promise.all([
+    const [branch, head, refsOut, remoteUrl, statusOut, version, stashOut] = await Promise.all([
       tryGit(this.root, ["symbolic-ref", "--quiet", "--short", "HEAD"]),
       tryGit(this.root, ["rev-parse", "--verify", "--quiet", "HEAD"]),
       this.run([
@@ -294,6 +296,7 @@ class Repo {
       tryGit(this.root, ["config", "--get", "remote.origin.url"]),
       this.bare ? null : tryGit(this.root, ["status", "--porcelain=v1", "-z", "--untracked-files=normal"]),
       tryGit(this.root, ["version"]),
+      this.bare ? null : tryGit(this.root, ["stash", "list", "--format=%H%x00%gd%x00%gs%x00%ct"]),
     ]);
 
     const branches = [];
@@ -317,14 +320,32 @@ class Repo {
       }
     }
 
+    // Porcelain v1: "XY path", X = staged state, Y = working tree state, "??" = untracked.
     let changes = 0;
+    let staged = 0;
+    let unstaged = 0;
+    let untracked = 0;
     if (statusOut) {
       const parts = statusOut.split(FS);
       for (let i = 0; i < parts.length; i++) {
         if (!parts[i]) continue;
         changes++;
-        if (parts[i][0] === "R" || parts[i][0] === "C") i++; // rename source follows
+        const x = parts[i][0];
+        const y = parts[i][1];
+        if (x === "?") untracked++;
+        else {
+          if (x !== " " && x !== "!") staged++;
+          if (y !== " " && y !== "!") unstaged++;
+        }
+        if (x === "R" || x === "C") i++; // rename source follows
       }
+    }
+
+    const stashes = [];
+    for (const line of (stashOut || "").split("\n")) {
+      if (!line) continue;
+      const [hash, ref, message, date] = line.split(FS);
+      stashes.push({ hash, ref, message, date: Number(date) });
     }
 
     return {
@@ -337,6 +358,10 @@ class Repo {
       remotes,
       tags,
       changes,
+      staged,
+      unstaged,
+      untracked,
+      stashes,
       emptyTree: this.emptyTree,
       remoteUrl: webUrl(remoteUrl?.trim()),
       gitVersion: version?.trim().replace(/^git version /, "") ?? null,
@@ -393,25 +418,29 @@ class Repo {
   async commit(rev) {
     const hash = await this.resolve(rev);
     if (hash === WORKTREE) return this.worktreeCommit();
-    return this.cache.get(`commit:${hash}`, async () => {
-      const out = await this.run(["show", "-s", "--decorate=full", "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%D%x00%B", hash]);
-      const [h, parents, an, ae, at, cn, ce, ct, refs, ...body] = out.split(FS);
-      const message = body.join("").replace(/\s+$/, "");
-      const nl = message.indexOf("\n");
-      return {
-        hash: h,
-        parents: parents ? parents.split(" ") : [],
-        author: an,
-        email: ae,
-        date: Number(at),
-        committer: cn,
-        committerEmail: ce,
-        commitDate: Number(ct),
-        refs: parseDecorations(refs),
-        subject: nl === -1 ? message : message.slice(0, nl),
-        body: nl === -1 ? "" : message.slice(nl + 1).replace(/^\n+/, ""),
-      };
-    });
+    // The commit itself never changes, so it is cached; the branches and tags on it can, so they are read each time.
+    const [c, refs] = await Promise.all([
+      this.cache.get(`commit:${hash}`, async () => {
+        const out = await this.run(["show", "-s", "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%B", hash]);
+        const [h, parents, an, ae, at, cn, ce, ct, ...body] = out.split(FS);
+        const message = body.join("").replace(/\s+$/, "");
+        const nl = message.indexOf("\n");
+        return {
+          hash: h,
+          parents: parents ? parents.split(" ") : [],
+          author: an,
+          email: ae,
+          date: Number(at),
+          committer: cn,
+          committerEmail: ce,
+          commitDate: Number(ct),
+          subject: nl === -1 ? message : message.slice(0, nl),
+          body: nl === -1 ? "" : message.slice(nl + 1).replace(/^\n+/, ""),
+        };
+      }),
+      this.run(["log", "-1", "--no-walk", "--decorate=full", "--format=%D", hash]),
+    ]);
+    return { ...c, refs: parseDecorations(refs.trim()) };
   }
 
   async worktreeCommit() {
@@ -446,15 +475,21 @@ class Repo {
 
   // ---------------------------------------------------------- diffs
 
-  /** `from` may be "" (the empty tree, for root commits); `to` may be WORKTREE. */
+  /**
+   * `from` may be "" (the empty tree, for root commits); `to` may be WORKTREE. INDEX works as the
+   * target of a commit (staged changes) or as the source for WORKTREE (changes not staged yet).
+   */
   async endpoints(from, to) {
     const a = from ? await this.resolve(from) : this.emptyTree;
     const b = await this.resolve(to);
     if (a === WORKTREE) throw new GitError("The working tree can only be the target of a comparison", 400);
+    if (a === INDEX && b !== WORKTREE) throw new GitError("The staging area can only be compared with the working tree", 400);
     return [a, b];
   }
 
   diffArgs(a, b, extra) {
+    if (a === INDEX) return ["diff", ...extra]; // index -> working tree
+    if (b === INDEX) return ["diff", "--cached", ...extra, a]; // commit -> index
     return b === WORKTREE ? ["diff", ...extra, a] : ["diff", ...extra, a, b];
   }
 
@@ -475,7 +510,8 @@ class Repo {
       }
       return files;
     };
-    const files = b === WORKTREE ? await compute() : await this.cache.get(`files:${a}:${b}:${ignoreWhitespace}`, compute);
+    const live = b === WORKTREE || b === INDEX; // the staging area and working tree change; commits don't
+    const files = live ? await compute() : await this.cache.get(`files:${a}:${b}:${ignoreWhitespace}`, compute);
     let additions = 0;
     let deletions = 0;
     for (const f of files) {
@@ -503,6 +539,7 @@ class Repo {
       }
       return res;
     }
+    if (b === INDEX) return compute();
     return this.cache.get(`patch:${a}:${b}:${paths.join("\0")}:${ignoreWhitespace}:${ctx}`, compute);
   }
 
@@ -543,7 +580,7 @@ class Repo {
     const a = await this.resolve(from);
     const b = await this.resolve(to);
     const empty = { added: [], removed: [], path: [], addedCount: 0, removedCount: 0, mergeBase: null, truncated: false };
-    if (a === WORKTREE || b === WORKTREE || a === b) return empty;
+    if (a === WORKTREE || b === WORKTREE || a === INDEX || b === INDEX || a === b) return empty;
     const log = (...args) => this.run(["log", "--decorate=full", `--format=${LOG_FORMAT}`, ...args]).then(parseLog);
     const MAX = 500;
     const LIMIT = `--max-count=${MAX}`;
@@ -572,7 +609,7 @@ class Repo {
 
   async tree(rev, dir = "") {
     const hash = await this.resolve(rev);
-    if (hash === WORKTREE) throw new GitError("Pick a commit to browse", 400);
+    if (hash === WORKTREE || hash === INDEX) throw new GitError("Pick a commit to browse", 400);
     const d = checkPath(dir).replace(/\/+$/, "");
     return this.cache.get(`tree:${hash}:${d}`, async () => {
       const out = await this.run(["ls-tree", "-z", "-l", hash, ...(d ? ["--", d + "/"] : [])]);
@@ -594,19 +631,21 @@ class Repo {
     const hash = await this.resolve(rev);
     if (hash === WORKTREE) throw new GitError("Pick a commit to browse", 400);
     const p = checkPath(file);
-    return this.cache.get(`blob:${hash}:${p}`, async () => {
-      const spec = `${hash}:${p}`;
+    // ":path" is the staged copy of a file (used by VS Code's diff editor for staged changes).
+    const read = async () => {
+      const spec = hash === INDEX ? `:${p}` : `${hash}:${p}`;
       const size = Number((await this.run(["cat-file", "-s", spec])).trim());
       const limit = 2 * MB;
       const buf = await this.run(["cat-file", "blob", spec], { raw: true, maxBytes: limit });
       if (isBinary(buf)) return { path: p, size, binary: true, content: "" };
       return { path: p, size, binary: false, truncated: size > limit, content: buf.toString("utf8") };
-    });
+    };
+    return hash === INDEX ? read() : this.cache.get(`blob:${hash}:${p}`, read);
   }
 
   async blame(rev, file) {
     const hash = await this.resolve(rev);
-    if (hash === WORKTREE) throw new GitError("Pick a commit to blame", 400);
+    if (hash === WORKTREE || hash === INDEX) throw new GitError("Pick a commit to blame", 400);
     const p = checkPath(file);
     return this.cache.get(`blame:${hash}:${p}`, async () => {
       const out = await this.run(["blame", "--porcelain", "-w", hash, "--", p], { maxBytes: 32 * MB, timeout: 120_000 });

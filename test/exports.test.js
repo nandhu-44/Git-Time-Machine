@@ -16,6 +16,7 @@ test("the main entry exposes the public API", () => {
     assert.equal(typeof api[name], "function", name);
   }
   assert.equal(api.WORKTREE, "WORKTREE");
+  assert.equal(api.INDEX, "INDEX");
   assert.equal(api.openRepo, git.openRepo);
   assert.equal(api.createServer, server.createServer);
   assert.equal(api.createApiHandler, server.createApiHandler);

@@ -1,5 +1,10 @@
 /** Stands for the working tree (uncommitted changes) wherever a revision is accepted as a target. */
 export const WORKTREE: "WORKTREE";
+/**
+ * Stands for the staging area: compare a commit with INDEX for the staged changes, or INDEX with
+ * WORKTREE for the changes not staged yet. `blob()` reads the staged copy of a file with it.
+ */
+export const INDEX: "INDEX";
 
 /** Error thrown for git failures and invalid input. `status` is an HTTP-style code (400, 404, 500, 504). */
 export class GitError extends Error {
@@ -72,6 +77,14 @@ export interface RepoInfo {
   tags: { name: string; target: string; annotated: boolean; message: string; date: number }[];
   /** Number of changed or untracked paths in the working tree. */
   changes: number;
+  /** Paths with staged changes. */
+  staged: number;
+  /** Tracked paths with changes that aren't staged. */
+  unstaged: number;
+  /** Untracked paths (not ignored). */
+  untracked: number;
+  /** Stashes, newest first. `ref` is like "stash@{0}"; `message` is the stash's own description. */
+  stashes: { hash: string; ref: string; message: string; date: number }[];
   emptyTree: string;
   remoteUrl: string | null;
   gitVersion: string | null;
