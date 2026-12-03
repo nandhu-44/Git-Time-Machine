@@ -4,6 +4,9 @@ export const WORKTREE = "WORKTREE";
 
 const avatarMap = Object.create(null);
 
+/** An email to show, or "" when git-tm runs with emails hidden (the server sends "hidden:<hash>"). */
+export const shownEmail = (email) => (email && !String(email).startsWith("hidden:") ? email : "");
+
 /** Forget avatar URLs (after avatars were turned off). */
 export function clearAvatars() {
   for (const k of Object.keys(avatarMap)) delete avatarMap[k];

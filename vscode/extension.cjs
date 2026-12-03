@@ -20,6 +20,7 @@ const {
   HOVER_COMMANDS,
   isCommitId,
   resolveRepoFileReal,
+  repoRelativePath,
 } = require("./webview-html.cjs");
 
 // In the packaged extension src/ sits next to this file; in this repository it is one level up.
@@ -32,6 +33,8 @@ const core = () => (corePromise ??= import(pathToFileURL(path.join(SRC_DIR, "ind
 
 /** Open panels by repository root. */
 const panels = new Map();
+/** The last file shown in a text editor, for commands run while a webview or panel has focus. */
+let lastFileUri;
 
 function settings() {
   const c = vscode.workspace.getConfiguration("gitTm");
@@ -40,6 +43,7 @@ function settings() {
   return {
     edit: isEditModeEnabled(c.inspect("enableEditMode")),
     avatars: c.get("avatars", true) !== false,
+    emails: c.get("showEmails", true) !== false,
     showStatusBarItem: c.get("showStatusBarItem", true) !== false,
     inlineBlame: c.get("inlineBlame", false) === true,
   };
@@ -47,10 +51,11 @@ function settings() {
 
 async function makeHandler(repo) {
   const { createApiHandler } = await core();
-  const { edit, avatars } = settings();
+  const { edit, avatars, emails } = settings();
   return createApiHandler(repo, {
     edit,
     avatars,
+    emails,
     editOffMessage: "Edit mode is off. Turn on the gitTm.enableEditMode setting to change history.",
   });
 }
@@ -80,8 +85,8 @@ async function openPanel(dir, { query = "", hash = "" } = {}) {
   const open = panels.get(repo.root);
   if (open) {
     open.panel.reveal();
-    if (query) open.panel.webview.postMessage({ type: "query", query });
-    if (hash) open.panel.webview.postMessage({ type: "navigate", hash });
+    if (query) send(open, { type: "query", query });
+    if (hash) send(open, { type: "navigate", hash });
     return;
   }
 
@@ -91,7 +96,9 @@ async function openPanel(dir, { query = "", hash = "" } = {}) {
     localResourceRoots: [vscode.Uri.file(PUBLIC_DIR), vscode.Uri.file(__dirname)],
   });
   panel.iconPath = vscode.Uri.file(path.join(PUBLIC_DIR, "logo.svg"));
-  const entry = { panel, repo, handler: await makeHandler(repo), disposables: [] };
+  // `ready` turns true when the page has its listeners; messages sent before that wait in `outbox`
+  // (a File History request that arrives while the panel is still loading used to be lost).
+  const entry = { panel, repo, handler: await makeHandler(repo), disposables: [], ready: false, outbox: [] };
   panels.set(repo.root, entry);
 
   const webview = panel.webview;
@@ -106,6 +113,11 @@ async function openPanel(dir, { query = "", hash = "" } = {}) {
 
   entry.disposables.push(
     webview.onDidReceiveMessage(async (msg) => {
+      if (msg && msg.type === "ready") {
+        entry.ready = true;
+        for (const m of entry.outbox.splice(0)) webview.postMessage(m);
+        return;
+      }
       if (isOpenFileMessage(msg)) {
         await openRepoFileInEditor(repo.root, msg.path, msg.line);
         return;
@@ -119,6 +131,41 @@ async function openPanel(dir, { query = "", hash = "" } = {}) {
       for (const d of entry.disposables) d.dispose();
       if (panels.get(repo.root) === entry) panels.delete(repo.root);
     }),
+  );
+}
+
+/** Post to a panel's page now, or as soon as it has loaded. */
+function send(entry, msg) {
+  if (entry.ready) entry.panel.webview.postMessage(msg);
+  else entry.outbox.push(msg);
+}
+
+/**
+ * The file a command should act on: the given URI, else the focused editor tab. Falls back to the tab
+ * (not activeTextEditor) so it also works when a diff or the Git Time Machine panel itself has focus,
+ * and maps VS Code's git: URIs (the left side of a diff) back to the file.
+ */
+function targetFile(uri) {
+  const pick = (u) => {
+    if (!(u instanceof vscode.Uri)) return undefined;
+    if (u.scheme === "file") return u;
+    if (u.scheme === "git") {
+      try {
+        const p = JSON.parse(u.query).path;
+        if (typeof p === "string" && p) return vscode.Uri.file(p);
+      } catch {
+        /* not a git: URI from the built-in Git extension */
+      }
+    }
+    return undefined;
+  };
+  const input = vscode.window.tabGroups?.activeTabGroup?.activeTab?.input;
+  return (
+    pick(uri) ||
+    pick(vscode.window.activeTextEditor?.document.uri) ||
+    pick(input?.uri) ||
+    pick(input?.modified) ||
+    pick(lastFileUri)
   );
 }
 
@@ -148,9 +195,9 @@ async function cmdOpen(arg, hash = "") {
 }
 
 async function cmdOpenFileHistory(uri) {
-  const target = uri instanceof vscode.Uri ? uri : vscode.window.activeTextEditor?.document.uri;
-  if (!target || target.scheme !== "file") {
-    vscode.window.showInformationMessage("Git Time Machine: pick a file to see its history.");
+  const target = targetFile(uri);
+  if (!target) {
+    vscode.window.showInformationMessage("Git Time Machine: open or select a file to see its history.");
     return;
   }
   const { openRepo } = await core();
@@ -161,8 +208,14 @@ async function cmdOpenFileHistory(uri) {
     vscode.window.showErrorMessage(`Git Time Machine: ${err.message}`);
     return;
   }
-  const rel = path.relative(repo.root, target.fsPath);
-  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return openPanel(repo.root);
+  // Compare real paths: git reports the repository root with symlinks resolved (macOS /private/tmp,
+  // a workspace opened through a link), so a plain path.relative() pointed outside the repository and
+  // the panel opened unfiltered.
+  const rel = repoRelativePath(repo.root, target.fsPath);
+  if (!rel) {
+    vscode.window.showInformationMessage(`Git Time Machine: ${path.basename(target.fsPath)} is not inside ${path.basename(repo.root)}.`);
+    return openPanel(repo.root);
+  }
   await openPanel(repo.root, { query: fileHistoryQuery(rel) });
 }
 
@@ -350,7 +403,10 @@ function activate(context) {
     vscode.commands.registerCommand("gitTm.openFileHistory", cmdOpenFileHistory),
     vscode.commands.registerCommand("gitTm.openCommit", cmdOpenCommit),
     vscode.commands.registerCommand("gitTm.openSettings", () => vscode.commands.executeCommand("workbench.action.openSettings", "@ext:nandhu-44.git-tm")),
-    vscode.window.onDidChangeActiveTextEditor((ed) => blame.schedule(ed)),
+    vscode.window.onDidChangeActiveTextEditor((ed) => {
+      if (ed?.document.uri.scheme === "file") lastFileUri = ed.document.uri;
+      blame.schedule(ed);
+    }),
     vscode.window.onDidChangeTextEditorSelection((e) => blame.schedule(e.textEditor)),
     vscode.workspace.onDidSaveTextDocument((doc) => {
       if (vscode.window.activeTextEditor?.document === doc) blame.schedule(vscode.window.activeTextEditor);
@@ -359,7 +415,7 @@ function activate(context) {
       if (e.affectsConfiguration("gitTm.showStatusBarItem")) syncStatusBar();
       if (e.affectsConfiguration("gitTm.inlineBlame")) blame.refresh();
       if (e.affectsConfiguration("gitTm.enableEditMode")) launcher.refresh();
-      if (!e.affectsConfiguration("gitTm.enableEditMode") && !e.affectsConfiguration("gitTm.avatars")) return;
+      if (!["gitTm.enableEditMode", "gitTm.avatars", "gitTm.showEmails"].some((k) => e.affectsConfiguration(k))) return;
       for (const entry of panels.values()) {
         entry.handler = await makeHandler(entry.repo);
         entry.panel.webview.postMessage({ type: "refresh" }); // banner, Edit buttons and avatars update in place

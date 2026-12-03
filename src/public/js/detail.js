@@ -1,6 +1,6 @@
 // Commit detail pane: metadata, changed files, and a file browser with blame.
 
-import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, bytes, plural, icons, copyText, loading, errorBox, empty, WORKTREE } from "./ui.js";
+import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, bytes, plural, icons, copyText, loading, errorBox, empty, shownEmail, WORKTREE } from "./ui.js";
 import { mountChanges } from "./diff.js";
 import { detectLanguage, highlightLine } from "./highlight.js";
 import { openEdit } from "./edit.js";
@@ -37,7 +37,7 @@ export function renderDetail(pane, app, hash, initial = {}) {
     const sameCommitter = c.committer === c.author && c.committerEmail === c.email;
     return html`<div class="people">
       <div class="person">${avatar(c.author, c.email, 32)}
-        <div><div class="who"><strong>${c.author}</strong> <span class="muted">${c.email}</span></div>
+        <div><div class="who"><strong>${c.author}</strong>${shownEmail(c.email) ? html` <span class="muted">${c.email}</span>` : ""}</div>
         <div class="muted small" title="${fullDate(c.date)}">authored ${relTime(c.date)} · ${fullDate(c.date)}</div></div>
       </div>
       ${sameCommitter && Math.abs(c.commitDate - c.date) < 60 ? "" : html`<div class="person sub">${avatar(c.committer, c.committerEmail, 20)}
@@ -114,7 +114,7 @@ export function renderDetail(pane, app, hash, initial = {}) {
       to: commit.hash,
       note: commit.parents.length > 1 ? `vs parent ${opts.parent + 1}` : !commit.parents.length ? "root commit" : "",
       onOpenFile: isWt ? null : (p) => app.navigate(link("files", p)),
-      onFileHistory: (p) => app.setFilter({ path: p, follow: true }),
+      onFileHistory: (p) => app.showFileHistory(p),
     });
   }
 
@@ -232,10 +232,14 @@ export function renderDetail(pane, app, hash, initial = {}) {
       case "blame":
         opts.blame = !opts.blame;
         return drawBody();
+      // These two are the file viewer's buttons. The Changes tab has buttons with the same names that
+      // its diff list handles itself; acting on those here too used to reset the filter it had just set.
       case "open-editor":
+        if (t.closest(".file") || !opts.path) return;
         return globalThis.gitTmBridge?.openFile(opts.path);
       case "file-history":
-        return app.setFilter({ path: opts.path, follow: true });
+        if (t.closest(".file") || !opts.path) return;
+        return app.showFileHistory(opts.path);
       case "copy-file":
         return copyText($(".detail-body", pane)._content ?? "", "File copied");
     }

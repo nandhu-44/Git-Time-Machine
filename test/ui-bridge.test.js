@@ -66,3 +66,11 @@ test("apply and undo requests are tracked, so change polling can ignore them", a
   await api("history");
   assert.equal(historyWriteState().seq, end.seq, "reads don't count");
 });
+
+test("shownEmail hides the server's placeholder tokens", async () => {
+  const { shownEmail } = await import("../src/public/js/ui.js");
+  assert.equal(shownEmail("ada@example.com"), "ada@example.com");
+  assert.equal(shownEmail("hidden:0123456789ab"), "");
+  assert.equal(shownEmail(""), "");
+  assert.equal(shownEmail(undefined), "");
+});

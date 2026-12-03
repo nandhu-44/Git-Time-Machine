@@ -1,6 +1,6 @@
 // History view: virtualised commit list with graph + commit detail pane.
 
-import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, plural, empty, errorBox, loading, icons, storage, toast, copyText, openContextMenu, WORKTREE } from "./ui.js";
+import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, plural, empty, errorBox, loading, icons, storage, toast, copyText, openContextMenu, shownEmail, WORKTREE } from "./ui.js";
 import { createLayout, layout, rowSvg, LANE_W } from "./graph.js";
 import { renderDetail } from "./detail.js";
 import { openEdit } from "./edit.js";
@@ -237,7 +237,7 @@ export function createHistory(app) {
     return `<div class="${cls.join(" ")}" style="transform:translateY(${i * ROW_H}px)" data-i="${i}" role="option" aria-selected="${i === s.selected}">
       <div class="c-graph">${graph}</div>
       <div class="c-msg">${refBadges(c.refs, { max: 3 })}<span class="subject${merge ? " merge" : ""}">${esc(c.subject)}</span></div>
-      <div class="c-author" title="${esc(c.author)} <${esc(c.email)}>">${avatar(c.author, c.email, 18)}<span>${esc(c.author)}</span></div>
+      <div class="c-author" title="${esc(c.author)}${shownEmail(c.email) ? ` <${esc(c.email)}>` : ""}">${avatar(c.author, c.email, 18)}<span>${esc(c.author)}</span></div>
       <div class="c-date" title="${esc(fullDate(c.date))}">${esc(relTime(c.date))}</div>
       <div class="c-sha">${pill || short(c.hash)}</div>
     </div>`;

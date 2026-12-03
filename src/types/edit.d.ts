@@ -11,8 +11,8 @@ export interface EditOptions {
   branch?: string;
   /** New message for reword; optional combined message for squash; optional message for revert. */
   message?: string;
-  /** New author for the "author" edit. `date` is Unix seconds; the original time zone is kept. */
-  author?: { name: string; email: string; date?: number };
+  /** New author for the "author" edit. `date` is Unix seconds; the original time zone is kept. A missing name or email keeps the commit's own. */
+  author?: { name?: string; email?: string; date?: number };
 }
 
 export interface EditPlan {

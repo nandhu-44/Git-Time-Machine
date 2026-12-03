@@ -78,6 +78,7 @@ While it runs, press `o` in the terminal to open the browser, `r` to restart the
 | `--host <address>` | Interface to bind (default `127.0.0.1`) |
 | `-o, --open` | Open the browser once the server is running |
 | `--no-avatars` | Do not load author avatars from GitHub or Gravatar |
+| `--no-emails` | Hide author and committer email addresses, for example when sharing your screen |
 | `--edit` | Allow changing history: reword, change author or date, squash, drop and revert (off by default; see [Edit mode](#edit-mode)) |
 | `-v, --version` | Print the version |
 | `-h, --help` | Print help |
@@ -121,6 +122,7 @@ While it runs, press `o` in the terminal to open the browser, `r` to restart the
 | `fix login` | Commit messages |
 | `author:ada` | Commits by an author (name or email) |
 | `path:src/app.js` | Commits that touched a path |
+| `file:src/app.js` | One file's history, following renames |
 | `code:parseConfig` | Commits that added or removed a string (`git log -S`) |
 | `a1b2c3d` | Jumps straight to a commit |
 

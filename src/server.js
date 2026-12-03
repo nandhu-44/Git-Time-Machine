@@ -68,7 +68,7 @@ function attachAvatars(enabled, ...lists) {
  * handle({ method, path, query, body }) resolves to { status, data } and never throws.
  * `body` is a parsed object, or a function returning a promise of one (read only by routes that need it).
  */
-export function createApiHandler(repo, { avatars = true, edit = false, onEdit, onLog, editOffMessage } = {}) {
+export function createApiHandler(repo, { avatars = true, emails = true, edit = false, onEdit, onLog, editOffMessage } = {}) {
   // Previewed plans, by one-time token, so apply can only move a branch to a tip git-tm computed.
   const plans = new Map();
   const requireEdit = () => {
@@ -78,7 +78,7 @@ export function createApiHandler(repo, { avatars = true, edit = false, onEdit, o
   const bool = (v) => v === "1" || v === "true";
 
   const routes = {
-    "GET /api/repo": async () => ({ ...(await repo.info()), avatars, edit }),
+    "GET /api/repo": async () => ({ ...(await repo.info()), avatars, emails, edit }),
     "GET /api/state": async () => ({ fingerprint: await repo.fingerprint() }),
     "GET /api/history": async (q) => {
       const res = await repo.log({
@@ -199,7 +199,7 @@ export function createApiHandler(repo, { avatars = true, edit = false, onEdit, o
       if (!route) return { status: 404, data: { error: "Unknown endpoint" } };
       const readBody = typeof body === "function" ? body : async () => checkObject(body ?? {});
       try {
-        const data = await route(q, readBody);
+        const data = emails ? await route(q, readBody) : hideEmails(await route(q, readBody));
         logRequest({ method, path, query: q, status: 200, ms: Math.round(performance.now() - started) });
         return { status: 200, data };
       } catch (err) {
@@ -212,12 +212,12 @@ export function createApiHandler(repo, { avatars = true, edit = false, onEdit, o
   };
 }
 
-export function createServer(repo, { avatars = true, host = "127.0.0.1", edit = false, onEdit, onLog } = {}) {
+export function createServer(repo, { avatars = true, emails = true, host = "127.0.0.1", edit = false, onEdit, onLog } = {}) {
   const staticCache = new Map();
   const checkHost = LOOPBACK.has(host);
   // Changing history from another device is a different risk from reading it: edit mode is local only.
   if (edit && !checkHost) throw new Error("Edit mode only works on a loopback host (127.0.0.1, localhost or ::1)");
-  const api = createApiHandler(repo, { avatars, edit, onEdit, onLog });
+  const api = createApiHandler(repo, { avatars, emails, edit, onEdit, onLog });
 
   async function serveStatic(res, pathname) {
     let rel = "index.html";
@@ -291,6 +291,28 @@ async function readJson(req) {
 function checkObject(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new GitError("Expected a JSON object", 400);
   return data;
+}
+
+/**
+ * Replace every author/committer email in a response with a stable token ("hidden:<hash>"), and
+ * re-key the avatar map the same way, so avatars and colours still match but the address never
+ * reaches the page. Emails written inside commit messages (Co-authored-by: lines) are left as they are.
+ */
+function hideEmails(value) {
+  const token = (email) => (email ? `hidden:${createHash("sha256").update(String(email).toLowerCase()).digest("hex").slice(0, 12)}` : email);
+  const walk = (v) => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (!v || typeof v !== "object") return v;
+    const out = {};
+    for (const [k, x] of Object.entries(v)) {
+      if ((k === "email" || k === "committerEmail") && typeof x === "string") out[k] = token(x);
+      else if (k === "avatars" && x && typeof x === "object" && !Array.isArray(x)) {
+        out[k] = Object.fromEntries(Object.entries(x).map(([e, url]) => [token(e), url]));
+      } else out[k] = walk(x);
+    }
+    return out;
+  };
+  return walk(value);
 }
 
 function required(q, name) {
