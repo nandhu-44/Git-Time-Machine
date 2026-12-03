@@ -1,6 +1,6 @@
 {
   "name": "git-tm",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Explore any Git repository in your browser: commit graph, syntax-highlighted diffs, blame, reflog recovery, insights, time travel, and opt-in safe history editing. Zero dependencies.",
   "type": "module",
   "main": "./src/index.js",

@@ -1,6 +1,6 @@
 {
   "name": "git-tm",
-  "displayName": "Git Time Machine — Git Graph & History",
+  "displayName": "Git TM (Git Time Machine)",
   "description": "Interactive Git commit graph, syntax-highlighted diffs, blame, reflog recovery, insights, time travel, and opt-in safe history editing.",
   "version": "0.0.0",
   "publisher": "nandhu-44",

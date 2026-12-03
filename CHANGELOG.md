@@ -2,6 +2,12 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## v2.2.1: VS Code extension display name
+
+_Released 2026-12-02_
+
+- Renamed the VS Code extension display name to **Git TM (Git Time Machine)**.
+
 ## v2.2.0: VS Code sidebar, inline blame & Open in Editor
 
 _Released 2026-12-02_
