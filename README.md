@@ -9,7 +9,7 @@
   <a href="https://github.com/nandhu-44/Git-Time-Machine/actions/workflows/ci.yml"><img src="https://github.com/nandhu-44/Git-Time-Machine/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://www.npmjs.com/package/git-tm"><img src="https://img.shields.io/npm/v/git-tm?color=f05133" alt="npm version"></a>
   <a href="https://www.npmjs.com/package/git-tm"><img src="https://img.shields.io/npm/dm/git-tm?color=f05133" alt="npm downloads per month"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm"><img src="https://img.shields.io/visual-studio-marketplace/v/nandhu-44.git-tm?label=VS%20Code&color=007acc" alt="VS Code Marketplace"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm"><img src="https://img.shields.io/badge/VS%20Code-Marketplace-007acc" alt="VS Code Marketplace"></a>
   <a href="https://open-vsx.org/extension/nandhu-44/git-tm"><img src="https://img.shields.io/open-vsx/v/nandhu-44/git-tm?label=Open%20VSX&color=a60ee5" alt="Open VSX"></a>
   <img src="https://img.shields.io/node/v/git-tm?color=339933" alt="node version">
   <img src="https://img.shields.io/badge/dependencies-0-2ea44f" alt="zero dependencies">
