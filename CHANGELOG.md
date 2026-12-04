@@ -2,6 +2,14 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## v2.4.1: Clickable tabs and links in VS Code
+
+_Released 2026-12-04_
+
+#### Fixes
+- **VS Code:** clicking now works everywhere it does in the browser: the History, Compare, Reflog and Insights tabs, a commit's *Changes* and *Files* tabs, folders and breadcrumbs in *Files*, parent and other commit links, *To HEAD* and *To working tree*, the close button, the logo, and the *Stashes* and *Uncommitted changes* items in the sidebar. VS Code cancels clicks on links inside a webview, so until now these only worked through keyboard shortcuts like `g h` and `g r`.
+- **VS Code:** a clicked tab or link no longer gets a yellow outline. Keyboard focus still shows one, in your theme's focus colour.
+
 ## v2.4.0: Git actions, stashes, staged changes and a native VS Code feel
 
 _Released 2026-12-03_

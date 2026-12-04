@@ -39,6 +39,18 @@
   persist();
   window.addEventListener("hashchange", persist);
 
+  // VS Code cancels every click on a link in a webview, from a listener on window: an in-page link like
+  // "#/compare" only scrolls to an element with that id, so the hash never changes and the tabs, sidebar
+  // and commit links do nothing (keyboard shortcuts still work because they set location.hash). Keep plain
+  // clicks on in-page links away from that listener, so the browser follows them as it does on the web.
+  // Other links still reach VS Code, which opens them in the browser. Clicks with a modifier key would
+  // try to open a new window, which a webview doesn't have, so VS Code keeps those too.
+  document.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (link && link.getAttribute("href").startsWith("#")) event.stopPropagation();
+  });
+
   const queryMeta = document.querySelector('meta[name="git-tm-initial-query"]');
   const hashMeta = document.querySelector('meta[name="git-tm-initial-hash"]');
   window.gitTmBridge = {
