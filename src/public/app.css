@@ -3578,6 +3578,12 @@ html.in-vscode :focus-visible {
   box-shadow: none;
 }
 
+/* VS Code's webview styles outline every focused link and field, even right after a mouse click (the
+   yellow box on a clicked tab). Like a browser, keep the outline for keyboard focus only. */
+html.in-vscode :is(a, input, select, textarea):focus:not(:focus-visible) {
+  outline: none;
+}
+
 /* VS Code styles every <code> and <kbd>; keep ours. */
 html.in-vscode code {
   color: inherit;
