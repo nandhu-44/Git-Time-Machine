@@ -263,6 +263,8 @@ function route() {
         tab: tab || "changes",
         path: pathParts.map(decodePart).join("/"),
         lines: parseLineRange(params.get("lines")),
+        // Only when asked for: opening another file in the tree keeps blame as it was.
+        ...(params.get("blame") === "1" ? { blame: true } : {}),
       });
     } else {
       app.views.history.open(null);

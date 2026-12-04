@@ -4,6 +4,10 @@ All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/pa
 
 ## Unreleased
 
+#### New
+- **Blame: before this change.** The commit blame shows is often just a reformat or a rename. Each blame entry now has an arrow that opens the file as it was just before that commit, with the same line picked and blame still on, so you can keep stepping back through older versions of the code. It follows renames, and Back returns to where you were. Blame is also kept in the address (`?blame=1`), so links and Back keep it.
+- **JavaScript API:** `blame()` also returns `orig` (each line's number in its commit) and, for each commit, `path`, `previous` (the parent and the file's name there) and `boundary`.
+
 #### Fixes
 - **Line history:** the file bar stays at the top while you scroll a file, so *History of lines…* is in reach after picking lines far down a long file.
 - **Line history:** picking a line no longer moves the code under the pointer when the button wraps the file bar onto a second row in a narrow panel (Safari; Chrome and Firefox already kept it still), so a shift-click lands on the line you meant.

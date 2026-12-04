@@ -33,9 +33,10 @@ export function linesHash({ rev, path, start, end = start, local = null }) {
   return `#/lines/${encodeURIComponent(rev)}/${enc(path)}?lines=${formatLineRange({ start, end })}${local ? `&local=${formatLineRange(local)}` : ""}`;
 }
 
-/** The route to a file at a commit, with some of its lines picked. */
-export function fileLinesHash(rev, path, range = null) {
-  return `#/commit/${encodeURIComponent(rev)}/files/${enc(path)}${range ? `?lines=${formatLineRange(range)}` : ""}`;
+/** The route to a file at a commit, with some of its lines picked, and blame shown with `blame`. */
+export function fileLinesHash(rev, path, range = null, { blame = false } = {}) {
+  const q = [range ? `lines=${formatLineRange(range)}` : "", blame ? "blame=1" : ""].filter(Boolean).join("&");
+  return `#/commit/${encodeURIComponent(rev)}/files/${enc(path)}${q ? `?${q}` : ""}`;
 }
 
 /** The line history a "#/lines/<rev>/<path>?lines=a-b" route asks for (see splitHash), or null. */

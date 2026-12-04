@@ -101,7 +101,7 @@ While it runs, press `o` in the terminal to open the browser, `r` to restart the
 
 **Browse and blame**
 - Walk the file tree as it was at any commit
-- View a file at any point in time, with `git blame` alongside
+- View a file at any point in time, with `git blame` alongside, and step back to the version before the change that blame shows
 - File history that follows renames
 - Line history: click a line number (shift-click for a range) to see every commit that changed those lines, newest first, each with just their diff (`git log -L`), following the lines through renames
 

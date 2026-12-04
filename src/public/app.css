@@ -1777,9 +1777,48 @@ mark.del {
 }
 
 .blame-cell a {
-  display: flex;
+  display: inline-flex;
   gap: 8px;
+  width: calc(100% - 20px); /* room for "before this change" */
+  vertical-align: middle;
   color: var(--text-2);
+}
+
+/* "Before this change": the file in the parent of this commit, at the same line. */
+.blame-before {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  vertical-align: middle;
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.blame-before .i {
+  width: 12px;
+  height: 12px;
+}
+
+.code-view tr:hover .blame-before,
+.blame-before:focus-visible {
+  opacity: 1;
+}
+
+.blame-before:hover {
+  color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.blame-before:disabled {
+  cursor: progress;
+  opacity: 0.4;
 }
 
 .blame-cell a:hover .sha {

@@ -127,6 +127,7 @@ git-tm --open</code></pre>
 
         <h2 id="browse">Browse and blame</h2>
         <p>The <strong>Files</strong> tab of a commit shows the repository exactly as it was at that commit. Open any folder or file; for a file, <strong>Blame</strong> shows which commit last changed each line, and <strong>History</strong> lists every commit that touched it, following renames.</p>
+        <p>The commit blame shows is often just a reformat or a rename. The arrow at the end of each blame entry, <strong>Before this change</strong>, opens the file as it was just before that commit, with the same line picked and blame still on, so you can keep stepping back through older versions of the code. It follows the file through renames; Back returns to where you were.</p>
         <figure>
           <img src="img/blame.jpg" width="1920" height="1140" loading="lazy" alt="A long source file with blame next to each line" />
           <figcaption>A file at a commit, with blame next to each line.</figcaption>
@@ -314,7 +315,7 @@ for (const step of trip.path) console.log(step.hash.slice(0, 7), step.subject);<
               <tr><td><code>range(from, to)</code></td><td>Commits applied and undone between two points, the merge base, and the step-by-step path.</td></tr>
               <tr><td><code>tree(rev, dir)</code></td><td>Folder listing at a commit.</td></tr>
               <tr><td><code>blob(rev, file)</code></td><td>File contents at a commit.</td></tr>
-              <tr><td><code>blame(rev, file)</code></td><td>The commit behind every line.</td></tr>
+              <tr><td><code>blame(rev, file)</code></td><td>The commit behind every line, each line's number in that commit, and for each commit the file's name there and the parent its lines came from (<code>previous</code>).</td></tr>
               <tr><td><code>lineHistory(options)</code></td><td>The commits that changed some lines of a file, newest first, each with a diff of just those lines (like <code>git log -L</code>), following renames. Options: <code>rev</code>, <code>path</code>, <code>start</code>, <code>end</code>, <code>skip</code>, <code>limit</code>.</td></tr>
               <tr><td><code>reflog(options)</code></td><td>Recent <code>HEAD</code> movements (or another ref's), with lost commits marked. Options: <code>ref</code>, <code>skip</code>, <code>limit</code>.</td></tr>
               <tr><td><code>insights(rev)</code></td><td>Commits per day, the weekly punch card and top contributors.</td></tr>

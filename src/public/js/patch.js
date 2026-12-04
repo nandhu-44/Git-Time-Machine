@@ -35,6 +35,32 @@ export function parsePatch(text) {
   return { hunks, binary };
 }
 
+/**
+ * Where line `line` of a diff's new side was on its old side, for "before this change" in blame:
+ * { line, changed }. Lines outside the hunks only shift; a line a hunk changed maps to the line it
+ * replaced (the k-th added line to the k-th removed one, or the last of them), and an added line with
+ * nothing removed maps to the line above where it was inserted. Hunk headers are enough, so a diff
+ * without context (-U0) will do.
+ */
+export function lineBefore(patch, line) {
+  let shift = 0; // old minus new, for lines after the hunks so far
+  for (const m of String(patch ?? "").matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const os = Number(m[1]);
+    const oc = m[2] === undefined ? 1 : Number(m[2]);
+    const ns = Number(m[3]);
+    const nc = m[4] === undefined ? 1 : Number(m[4]);
+    // With a count of 0 the start is the line before the hunk, not its first line.
+    const newFirst = nc ? ns : ns + 1;
+    if (line < newFirst) break;
+    if (nc && line < ns + nc) {
+      if (!oc) return { line: Math.max(1, os), changed: true };
+      return { line: os + Math.min(line - ns, oc - 1), changed: true };
+    }
+    shift = (oc ? os + oc : os + 1) - (nc ? ns + nc : ns + 1);
+  }
+  return { line: Math.max(1, line + shift), changed: false };
+}
+
 // Words (in any script, accents included), runs of spaces, or single other characters. Whole
 // characters only: two emoji sharing their first UTF-16 unit used to get the highlight between the
 // two halves of a character, which showed as two broken glyphs, and accented words were cut where

@@ -713,27 +713,40 @@ class Repo {
       const out = await this.run(["blame", "--porcelain", "-w", hash, "--", p], { maxBytes: 32 * MB, timeout: 120_000 });
       const commits = {};
       const lines = [];
+      const orig = []; // each line's number in the commit that last changed it, for "before this change"
       let cur = null;
+      let curOrig = 0;
+      // Names come C-quoted when they hold a tab, a newline or a quote (core.quotepath=off keeps the rest).
+      const name = (s) => (s.startsWith('"') ? unquoteC(s) : s);
       for (const line of out.split("\n")) {
         if (line.startsWith("\t")) {
           lines.push(cur);
+          orig.push(curOrig);
           continue;
         }
-        const head = line.match(/^([0-9a-f]{40,64}) \d+ \d+/);
+        const head = line.match(/^([0-9a-f]{40,64}) (\d+) \d+/);
         if (head) {
           cur = head[1];
+          curOrig = Number(head[2]);
           commits[cur] ??= {};
           continue;
         }
         const sp = line.indexOf(" ");
-        const key = line.slice(0, sp);
+        const key = sp === -1 ? line : line.slice(0, sp);
         const val = line.slice(sp + 1);
         if (key === "author") commits[cur].author = val;
         else if (key === "author-mail") commits[cur].email = val.replace(/^<|>$/g, "");
         else if (key === "author-time") commits[cur].date = Number(val);
         else if (key === "summary") commits[cur].subject = val;
+        else if (key === "filename") commits[cur].path = name(val);
+        else if (key === "boundary") commits[cur].boundary = true;
+        else if (key === "previous") {
+          // The parent the line came from and the file's name there (older if it was renamed since).
+          const at = val.indexOf(" ");
+          commits[cur].previous = { hash: val.slice(0, at), path: name(val.slice(at + 1)) };
+        }
       }
-      return { rev: hash, path: p, lines, commits };
+      return { rev: hash, path: p, lines, orig, commits };
     });
   }
 

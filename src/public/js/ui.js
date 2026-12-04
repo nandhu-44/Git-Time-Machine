@@ -230,6 +230,7 @@ export const icons = {
   chevron: '<svg viewBox="0 0 16 16" class="i chev"><path d="M6 4l4 4-4 4"/></svg>',
   swap: '<svg viewBox="0 0 16 16" class="i"><path d="M3 5.5h10l-3-3M13 10.5H3l3 3"/></svg>',
   external: '<svg viewBox="0 0 16 16" class="i"><path d="M9 3h4v4M13 3 7 9M11 9.5V13H3V5h3.5"/></svg>',
+  before: '<svg viewBox="0 0 16 16" class="i"><path d="M6.5 4 3 7.5 6.5 11"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 0 7H8"/></svg>',
   history: '<svg viewBox="0 0 16 16" class="i"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9L2.5 5.7"/><path d="M2.5 2.5v3.2h3.2M8 5v3.2l2 1.3"/></svg>',
   compare: '<svg viewBox="0 0 16 16" class="i"><circle cx="4" cy="4" r="1.5"/><circle cx="12" cy="12" r="1.5"/><path d="M4 5.5V10a2 2 0 0 0 2 2h4M12 10.5V6a2 2 0 0 0-2-2H6"/></svg>',
   dot: '<svg viewBox="0 0 16 16" class="i"><circle cx="8" cy="8" r="2.5" fill="currentColor"/></svg>',

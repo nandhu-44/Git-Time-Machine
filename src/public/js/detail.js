@@ -1,11 +1,12 @@
 // Commit detail pane: metadata, changed files, and a file browser with blame.
 
-import { api, html, raw, esc, $, $$, avatar, refBadges, relTime, fullDate, short, bytes, plural, icons, copyText, loading, errorBox, empty, shownEmail, WORKTREE, INDEX } from "./ui.js";
+import { api, html, raw, esc, $, $$, avatar, refBadges, relTime, fullDate, short, bytes, plural, icons, copyText, toast, loading, errorBox, empty, shownEmail, WORKTREE, INDEX } from "./ui.js";
 import { mountChanges } from "./diff.js";
+import { lineBefore } from "./patch.js";
 import { detectLanguage, highlightLine } from "./highlight.js";
 import { openEdit } from "./edit.js";
 import { openCommands } from "./commands.js";
-import { formatLineRange, lineRangeLabel, linesHash } from "./lines.js";
+import { formatLineRange, lineRangeLabel, linesHash, fileLinesHash } from "./lines.js";
 
 const enc = (p) => p.split("/").map(encodeURIComponent).join("/");
 
@@ -34,6 +35,15 @@ export function renderDetail(pane, app, hash, initial = {}) {
 
   function link(tab, path = "") {
     return `#/commit/${commit.hash}${tab === "changes" ? "" : `/${tab}`}${path ? `/${enc(path)}` : ""}`;
+  }
+
+  /** The open file's address with what's shown in it (picked lines, blame), so Back and links keep them. */
+  function fileHref() {
+    const q = new URLSearchParams();
+    if (opts.lines) q.set("lines", formatLineRange(opts.lines));
+    if (opts.blame) q.set("blame", "1");
+    const qs = q.toString();
+    return link("files", opts.path) + (qs ? `?${qs}` : "");
   }
 
   function people() {
@@ -206,6 +216,7 @@ export function renderDetail(pane, app, hash, initial = {}) {
       ${blob.binary ? empty("Binary file", "Binary content is not displayed.") : raw(codeTable(lines, bl, path))}
       ${blob.truncated ? html`<div class="diff-note">File truncated (showing the first 2 MB)</div>` : ""}`);
     body._content = blob.content;
+    body._blame = bl;
     showLines({ scroll: true });
   }
 
@@ -265,8 +276,33 @@ export function renderDetail(pane, app, hash, initial = {}) {
     if (!r) anchor = null;
     // Keep the pick in the address, so Back from line history comes back to it, without loading the
     // file again (a hash change would).
-    globalThis.history.replaceState(null, "", link("files", opts.path) + (r ? `?lines=${formatLineRange(r)}` : ""));
+    globalThis.history.replaceState(null, "", fileHref());
     showLines();
+  }
+
+  /**
+   * Blame's "before this change": the file in the parent of the commit that last changed a line, with
+   * that line picked and blame on, to step back through the versions of some code. The line is the
+   * picked one when it's in this blame group, else the group's first.
+   */
+  async function blameBefore(i, button) {
+    const bl = $(".detail-body", pane)?._blame;
+    const h = bl?.lines[i];
+    const c = h && bl.commits[h];
+    if (!c?.previous) return;
+    let n = i;
+    const picked = opts.lines ? opts.lines.start - 1 : -1;
+    for (let k = i; k < bl.lines.length && bl.lines[k] === h; k++) if (k === picked) n = picked;
+    button.disabled = true;
+    try {
+      // Where the line was in the parent: the commit's diff of the file says how far it moved.
+      const { patch } = await api("patch", { from: c.previous.hash, to: h, path: c.path || opts.path, oldPath: c.previous.path, context: 0 });
+      const { line } = lineBefore(patch, bl.orig[n]);
+      app.navigate(fileLinesHash(c.previous.hash, c.previous.path, { start: line, end: line }, { blame: true }));
+    } catch (err) {
+      toast(err.message, "error");
+      button.disabled = false;
+    }
   }
 
   function codeTable(lines, bl, path) {
@@ -287,7 +323,11 @@ export function renderDetail(pane, app, hash, initial = {}) {
         const first = h !== prev;
         prev = h;
         gutter = `<td class="blame-cell${first ? " first" : ""}" style="--age:${(1 - age).toFixed(2)}">${
-          first ? `<a href="#/commit/${h}" title="${esc(c.subject || "")}"><span class="sha">${short(h)}</span><span class="who">${esc(c.author || "")}</span><span class="when">${c.date ? esc(relTime(c.date)) : ""}</span></a>` : ""
+          first
+            ? `<a href="#/commit/${h}" title="${esc(c.subject || "")}"><span class="sha">${short(h)}</span><span class="who">${esc(c.author || "")}</span><span class="when">${c.date ? esc(relTime(c.date)) : ""}</span></a>${
+                c.previous ? `<button class="blame-before" data-act="blame-before" data-i="${i}" title="Before this change: the file as it was before ${short(h)}" aria-label="Before this change">${icons.before}</button>` : ""
+              }`
+            : ""
         }</td>`;
       }
       const res = highlightLine(lines[i], lang, hlState);
@@ -317,7 +357,10 @@ export function renderDetail(pane, app, hash, initial = {}) {
         return copyText(commit.hash, "Commit id copied");
       case "blame":
         opts.blame = !opts.blame;
+        globalThis.history.replaceState(null, "", fileHref());
         return drawBody();
+      case "blame-before":
+        return blameBefore(Number(t.dataset.i), t);
       // These two are the file viewer's buttons. The Changes tab has buttons with the same names that
       // its diff list handles itself; acting on those here too used to reset the filter it had just set.
       case "open-editor":
@@ -356,11 +399,12 @@ export function renderDetail(pane, app, hash, initial = {}) {
     update(next) {
       const tabChanged = next.tab !== opts.tab;
       const sameFile = !tabChanged && opts.tab === "files" && next.path === opts.path;
+      const blameChanged = next.blame !== undefined && Boolean(next.blame) !== Boolean(opts.blame);
       opts = { ...opts, ...next };
       if (!sameFile) anchor = opts.lines?.start ?? null;
       if (!commit) return;
       // Only the picked lines changed (Back from line history): mark them in the file that's already shown.
-      if (sameFile && $(".code-view", pane)) {
+      if (sameFile && !blameChanged && $(".code-view", pane)) {
         anchor = opts.lines?.start ?? anchor;
         return showLines({ scroll: true });
       }

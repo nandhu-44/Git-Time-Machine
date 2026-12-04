@@ -183,7 +183,22 @@ export interface Blame {
   path: string;
   /** Commit id for each line of the file. */
   lines: string[];
-  commits: Record<string, { author?: string; email?: string; date?: number; subject?: string }>;
+  /** Each line's number in the commit that last changed it (that commit's copy of the file). */
+  orig: number[];
+  commits: Record<string, BlameCommit>;
+}
+
+export interface BlameCommit {
+  author?: string;
+  email?: string;
+  date?: number;
+  subject?: string;
+  /** The file's name in this commit: older than `Blame.path` if it was renamed since. */
+  path?: string;
+  /** The parent the lines came from, and the file's name there. Missing for a root or boundary commit. */
+  previous?: { hash: string; path: string };
+  /** The history stops here (a root commit, or the edge of a shallow clone). */
+  boundary?: boolean;
 }
 
 export interface LineHistoryOptions {
