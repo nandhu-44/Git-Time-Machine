@@ -26,3 +26,12 @@ test("filterToQuery round-trips, keeping rename-following", () => {
   }
   assert.equal(filterToQuery({ path: "a b", follow: true }), 'file:"a b"');
 });
+
+test("quoted words, prefixes in any case, and colons that aren't prefixes", () => {
+  assert.deepEqual(parseQuery('"fix crash" now'), { message: "fix crash now" });
+  assert.deepEqual(parseQuery("AUTHOR:ada Path:src"), { author: "ada", path: "src" });
+  assert.deepEqual(parseQuery("fix: crash"), { message: "fix: crash" }, "a colon ending a word");
+  assert.deepEqual(parseQuery("see http://example.com"), { message: "see http://example.com" }, "an unknown prefix stays text");
+  assert.deepEqual(parseQuery("author:ada author:bob"), { author: "bob" }, "the last one wins");
+  assert.deepEqual(parseQuery('"unterminated quote'), { message: "unterminated quote" });
+});

@@ -2,6 +2,15 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## Unreleased
+
+#### Fixes
+- Word highlights in diffs no longer break emoji: when two emoji shared their first half, the highlight landed in the middle of a character and showed as two broken glyphs.
+- Accented and non-Latin words are highlighted whole in diffs, like other words (`café` → `cafés` used to mark only the `s`).
+
+#### Notes
+- The diff parser and word diff moved to `src/public/js/patch.js`, which has no DOM, and have tests now (`test/diff.test.js`), as do more search query cases.
+
 ## v2.5.0: Line history
 
 _Released 2026-12-04_
