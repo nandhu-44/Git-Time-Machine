@@ -1,1 +1,2 @@
-node_modules/git-tm-*.vsix
+node_modules/
+git-tm-*.vsix
