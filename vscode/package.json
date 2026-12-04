@@ -116,6 +116,12 @@
         "icon": "$(history)"
       },
       {
+        "command": "gitTm.openLineHistory",
+        "title": "Open Line History in Git Time Machine",
+        "category": "Git Time Machine",
+        "icon": "$(history)"
+      },
+      {
         "command": "gitTm.openCommit",
         "title": "Open Commit in Git Time Machine",
         "category": "Git Time Machine"
@@ -153,6 +159,11 @@
           "command": "gitTm.openFileHistory",
           "when": "resourceScheme == file",
           "group": "gitTm@1"
+        },
+        {
+          "command": "gitTm.openLineHistory",
+          "when": "resourceScheme == file",
+          "group": "gitTm@2"
         }
       ],
       "editor/title/context": [
@@ -166,6 +177,10 @@
         {
           "command": "gitTm.openFileHistory",
           "when": "resourceScheme == file"
+        },
+        {
+          "command": "gitTm.openLineHistory",
+          "when": "editorIsOpen && resourceScheme == file"
         },
         {
           "command": "gitTm.openCommit",

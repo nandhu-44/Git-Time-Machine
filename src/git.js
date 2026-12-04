@@ -249,6 +249,68 @@ function isBinary(buf) {
   return false;
 }
 
+// `git log -L` prints each commit's header and then a diff of just the tracked lines. Every diff line
+// starts with a marker (" ", "+", "-", "@", "\", or the "diff"/"---"/"+++" header), so a record
+// separator at the start of a line can only begin the next commit.
+const LINE_FORMAT = "%x1e" + ["%H", "%P", "%an", "%ae", "%at", "%s"].join("%x00");
+
+function parseLineLog(out, truncated) {
+  const records = `\n${out}`.split(`\n${RS}`).slice(1);
+  if (truncated) records.pop(); // cut off part way through
+  const commits = [];
+  for (const rec of records) {
+    const nl = rec.indexOf("\n");
+    const [hash, parents, author, email, date, subject] = (nl === -1 ? rec : rec.slice(0, nl)).split(FS);
+    if (!hash || hash.length < 40) continue;
+    // Only newlines are trimmed: a blank line in the range is a context line holding a single space.
+    const body = nl === -1 ? "" : rec.slice(nl + 1).replace(/^\n+/, "").replace(/\n+$/, "");
+    const entry = { hash, parents: parents ? parents.split(" ") : [], author, email, date: Number(date), subject: subject ?? "" };
+    if (body) {
+      // The file's name in this commit, which is older than the name asked for when it was renamed since.
+      const { oldPath, newPath } = diffPaths(body);
+      if (newPath) entry.path = newPath;
+      if (oldPath && newPath && oldPath !== newPath) entry.oldPath = oldPath;
+    }
+    // A merge comes without a diff: the commits on its branches show the changes.
+    entry.patch = body ? `${body}\n` : "";
+    commits.push(entry);
+  }
+  return commits;
+}
+
+/** The two names in a one-file diff's "--- a/…" and "+++ b/…" lines; /dev/null gives undefined. */
+function diffPaths(patch) {
+  let oldPath;
+  let newPath;
+  for (const line of patch.split("\n")) {
+    if (line.startsWith("@@")) break;
+    if (line.startsWith("--- ")) oldPath = diffSide(line.slice(4), "a/");
+    else if (line.startsWith("+++ ")) newPath = diffSide(line.slice(4), "b/");
+  }
+  return { oldPath, newPath };
+}
+
+function diffSide(s, prefix) {
+  const name = s.replace(/\t$/, ""); // git adds a tab after some names, for patch(1)
+  if (name === "/dev/null") return undefined;
+  const p = name.startsWith('"') ? unquoteC(name) : name;
+  return p.startsWith(prefix) ? p.slice(prefix.length) : p;
+}
+
+const C_ESCAPES = { a: "\x07", b: "\b", t: "\t", n: "\n", v: "\v", f: "\f", r: "\r", '"': '"', "\\": "\\" };
+
+/** Undo git's quoting of unusual file names: "a/tab\there", with octal escapes for single bytes. */
+function unquoteC(s) {
+  if (s.length < 2 || !s.endsWith('"')) return s;
+  const parts = [];
+  for (const [, esc, text] of s.slice(1, -1).matchAll(/\\([0-7]{3}|[\s\S])|([^\\]+)/g)) {
+    if (text !== undefined) parts.push(Buffer.from(text, "utf8"));
+    else if (/^[0-7]{3}$/.test(esc)) parts.push(Buffer.from([parseInt(esc, 8) & 0xff]));
+    else parts.push(Buffer.from(C_ESCAPES[esc] ?? esc, "utf8"));
+  }
+  return Buffer.concat(parts).toString("utf8");
+}
+
 class Repo {
   constructor(root, gitDir, bare, emptyTree) {
     this.root = root;
@@ -672,6 +734,37 @@ class Repo {
         else if (key === "summary") commits[cur].subject = val;
       }
       return { rev: hash, path: p, lines, commits };
+    });
+  }
+
+  /**
+   * How lines start..end of a file at `rev` came to be: the commits that changed them, newest first,
+   * each with a diff of just those lines (`git log -L`). git follows the lines as code around them
+   * moves, and back through renames.
+   */
+  async lineHistory({ rev = "HEAD", path: file, start, end = start, skip = 0, limit = 30 } = {}) {
+    const hash = await this.resolve(rev);
+    if (hash === WORKTREE || hash === INDEX) throw new GitError("Pick a commit to see the history of its lines", 400);
+    const p = checkPath(file);
+    if (!p) throw new GitError("Invalid path", 400);
+    let a = Number(start);
+    let b = Number(end);
+    if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a < 1 || b < 1) throw new GitError("Invalid line range", 400);
+    if (a > b) [a, b] = [b, a];
+    const max = Math.min(100, Math.max(1, limit | 0));
+    const from = Math.max(0, skip | 0);
+    return this.cache.get(`lines:${hash}:${a}:${b}:${from}:${max}:${p}`, async () => {
+      // -L takes the path inside its own argument and allows no pathspec, so the path can't go after
+      // "--" here. It can't be read as an option either: the argument always starts with "-L<a>,<b>:".
+      // The prefixes are explicit because diff.noprefix or diff.mnemonicPrefix would change them.
+      const out = await this.run(
+        ["log", `-L${a},${b}:${p}`, `--format=${LINE_FORMAT}`, "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", `--skip=${from}`, `--max-count=${max}`, hash],
+        { raw: true, maxBytes: 16 * MB, timeout: 120_000 },
+      );
+      const commits = parseLineLog(out.toString("utf8"), out.truncated);
+      // Not even one commit fit: asking for the next page would only get the same cut-off answer.
+      if (out.truncated && !commits.length) throw new GitError("These lines changed too much in one commit to show. Pick fewer lines.", 413);
+      return { rev: hash, path: p, start: a, end: b, commits, done: !out.truncated && commits.length < max };
     });
   }
 

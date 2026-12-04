@@ -115,6 +115,18 @@ export function createApiHandler(repo, { avatars = true, emails = true, edit = f
       const res = await repo.blame(required(q, "rev"), required(q, "path"));
       return { ...res, avatars: attachAvatars(avatars, Object.values(res.commits)) };
     },
+    "GET /api/lines": async (q) => {
+      const start = Number(required(q, "start"));
+      const res = await repo.lineHistory({
+        rev: q.get("rev") || "HEAD",
+        path: required(q, "path"),
+        start,
+        end: q.has("end") ? Number(q.get("end")) : start,
+        skip: Number(q.get("skip")) || 0,
+        limit: Number(q.get("limit")) || 30,
+      });
+      return { ...res, avatars: attachAvatars(avatars, res.commits) };
+    },
     "GET /api/reflog": async (q) => {
       const res = await repo.reflog({
         ref: q.get("rev") || "HEAD",

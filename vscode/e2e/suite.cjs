@@ -29,7 +29,7 @@ test("activates and registers its commands", async () => {
   await ext.activate();
   assert.ok(ext.isActive);
   const commands = await vscode.commands.getCommands(true);
-  for (const c of ["gitTm.open", "gitTm.openFileHistory", "gitTm.openCompare", "gitTm.openReflog", "gitTm.openInsights", "gitTm.openCommit", "gitTm.openSettings"]) {
+  for (const c of ["gitTm.open", "gitTm.openFileHistory", "gitTm.openLineHistory", "gitTm.openCompare", "gitTm.openReflog", "gitTm.openInsights", "gitTm.openCommit", "gitTm.openSettings"]) {
     assert.ok(commands.includes(c), `${c} is registered`);
   }
 });
@@ -51,6 +51,15 @@ test("File History works from an editor, and again while the panel has focus", a
   await vscode.commands.executeCommand("gitTm.openFileHistory"); // remembers the last file editor
   await wait(300);
   assert.equal(gitTmTabs().length, 1);
+});
+
+test("Line History opens from the lines selected in an editor", async () => {
+  const doc = await vscode.workspace.openTextDocument(path.join(repo, "a.txt"));
+  const editor = await vscode.window.showTextDocument(doc);
+  editor.selection = new vscode.Selection(1, 0, 1, 3); // "two"
+  await vscode.commands.executeCommand("gitTm.openLineHistory");
+  await until(() => gitTmTabs().some((t) => t.isActive), "the panel to come to the front");
+  assert.equal(gitTmTabs().length, 1, "the open tab is reused");
 });
 
 test("serves files at a revision for VS Code's diff editor", async () => {

@@ -57,6 +57,18 @@ function fileHistoryQuery(relPath) {
   return /\s/.test(p) ? `file:"${p}"` : `file:${p}`;
 }
 
+/**
+ * The page's route to the history of some lines of a file at a commit, as linesHash() in
+ * src/public/js/lines.js writes it (a browser module, so not loaded here). `relPath` uses "/" as
+ * repoRelativePath() gives it; a backslash is part of a name (Linux allows them). `local` is where the
+ * same lines are in the editor when uncommitted changes moved them.
+ */
+function lineHistoryHash({ rev, path: relPath, start, end = start, local = null }) {
+  const range = (r) => (r.start === (r.end ?? r.start) ? `${r.start}` : `${r.start}-${r.end}`);
+  const file = relPath.split("/").map(encodeURIComponent).join("/");
+  return `#/lines/${encodeURIComponent(rev)}/${file}?lines=${range({ start, end })}${local ? `&local=${range(local)}` : ""}`;
+}
+
 /** realpath that falls back to path.resolve for paths that don't exist (yet). */
 function realOrResolved(p, pathMod = path) {
   try {
@@ -235,21 +247,24 @@ function escapeMarkdown(text) {
 }
 
 /** The commands the inline blame hover may run; the hover is trusted for these only. */
-const HOVER_COMMANDS = ["gitTm.openCommit", "gitTm.openFileHistory"];
+const HOVER_COMMANDS = ["gitTm.openCommit", "gitTm.openFileHistory", "gitTm.openLineHistory"];
 
 /**
- * Markdown for the inline blame hover. Everything from the commit is escaped, so a crafted author
- * name or subject can't add links; the only links are the two built here.
+ * Markdown for the inline blame hover on editor line `line`. Everything from the commit is escaped, so
+ * a crafted author name or subject can't add links; the only links are the ones built here.
  */
-function inlineBlameHoverMarkdown(info, { root, fileUri, dateText = "" }) {
+function inlineBlameHoverMarkdown(info, { root, fileUri, dateText = "", line = 0 }) {
   if (!info) return "";
   if (info.uncommitted) return "**Uncommitted changes**";
   const openCommitArgs = encodeURIComponent(JSON.stringify([{ root, hash: info.hash }]));
   const fileHistArgs = encodeURIComponent(JSON.stringify([fileUri]));
+  const lineHistArgs = encodeURIComponent(JSON.stringify([fileUri, line]));
   return [
     `**${escapeMarkdown(info.author)}**${dateText ? ` · ${escapeMarkdown(dateText)}` : ""}`,
     info.summary ? escapeMarkdown(info.summary) : "",
-    `\`${info.hash.slice(0, 7)}\` — [Open commit in Git Time Machine](command:gitTm.openCommit?${openCommitArgs}) · [File History](command:gitTm.openFileHistory?${fileHistArgs})`,
+    `\`${info.hash.slice(0, 7)}\` — [Open commit in Git Time Machine](command:gitTm.openCommit?${openCommitArgs}) · [File History](command:gitTm.openFileHistory?${fileHistArgs})${
+      Number.isSafeInteger(line) && line >= 1 ? ` · [Line History](command:gitTm.openLineHistory?${lineHistArgs})` : ""
+    }`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -291,6 +306,7 @@ module.exports = {
   resolveRepoFileReal,
   renderWebviewHtml,
   fileHistoryQuery,
+  lineHistoryHash,
   isRequest,
   isOpenFileMessage,
   resolveRepoFile,

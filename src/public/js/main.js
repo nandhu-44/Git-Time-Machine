@@ -4,6 +4,8 @@ import { parseQuery, filterToQuery } from "./query.js";
 import { createCompare } from "./compare.js";
 import { createReflog } from "./reflog.js";
 import { createInsights } from "./insights.js";
+import { createLines, linesRoute, parseLineRange } from "./lines.js";
+import { splitHash, decodePart } from "./route.js";
 
 const app = {
   repo: null,
@@ -235,14 +237,15 @@ function closeSidebar() {
 // ------------------------------------------------------------------ routing
 
 function route() {
-  const hash = decodeURI(location.hash.slice(1) || "/");
-  const [, view = "", ...rest] = hash.split("/");
+  const { view, rest, params } = splitHash(location.hash);
   let name = "history";
   if (view === "compare") name = "compare";
   else if (view === "reflog") name = "reflog";
   else if (view === "insights") name = "insights";
+  else if (view === "lines") name = "lines";
 
-  for (const a of $$("#tabs a")) a.classList.toggle("active", a.dataset.view === name);
+  // Line history is part of History, so that tab stays lit.
+  for (const a of $$("#tabs a")) a.classList.toggle("active", a.dataset.view === (name === "lines" ? "history" : name));
 
   if (app.current !== name) {
     app.views[app.current]?.hide?.();
@@ -256,7 +259,11 @@ function route() {
   if (name === "history") {
     if (view === "commit" && rest[0]) {
       const [hashId, tab, ...pathParts] = rest;
-      app.views.history.open(hashId, { tab: tab || "changes", path: pathParts.map(decodeURIComponent).join("/") });
+      app.views.history.open(decodePart(hashId), {
+        tab: tab || "changes",
+        path: pathParts.map(decodePart).join("/"),
+        lines: parseLineRange(params.get("lines")),
+      });
     } else {
       app.views.history.open(null);
     }
@@ -266,6 +273,8 @@ function route() {
     app.views.reflog.load();
   } else if (name === "insights") {
     app.views.insights.load();
+  } else if (name === "lines") {
+    app.views.lines.load(linesRoute(rest, params));
   }
 }
 
@@ -384,9 +393,11 @@ function onKey(e) {
     if (document.body.classList.contains("sidebar-open")) return closeSidebar();
     if (app.current === "history") {
       if (app.views.history.cancelPicking()) return;
+      if (app.views.history.clearLines()) return;
       if (location.hash.startsWith("#/commit/")) return app.navigate("#/");
       if (app.filter) return app.setFilter(null);
     }
+    if (app.current === "lines") return app.views.lines.back();
     return;
   }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -415,6 +426,7 @@ function onKey(e) {
   }
   if (app.current === "history") app.views.history.onKey(e);
   else if (app.current === "compare") app.views.compare.onKey(e);
+  else if (app.current === "lines") app.views.lines.onKey(e);
 }
 
 // ------------------------------------------------------------------ boot
@@ -476,6 +488,7 @@ async function boot() {
   app.views.compare = createCompare(app);
   app.views.reflog = createReflog(app);
   app.views.insights = createInsights(app);
+  app.views.lines = createLines(app);
   route();
 
   let pollTimer = setInterval(poll, 3000);

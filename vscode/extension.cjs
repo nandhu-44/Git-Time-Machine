@@ -11,6 +11,7 @@ const { pathToFileURL } = require("node:url");
 const {
   renderWebviewHtml,
   fileHistoryQuery,
+  lineHistoryHash,
   isRequest,
   isOpenFileMessage,
   isEditModeEnabled,
@@ -27,6 +28,7 @@ const {
   shortAge,
   escapeMarkdown,
 } = require("./webview-html.cjs");
+const { mapLineRange } = require("./line-map.cjs");
 
 // In the packaged extension src/ sits next to this file; in this repository it is one level up.
 const SRC_DIR = fs.existsSync(path.join(__dirname, "src", "index.js")) ? path.join(__dirname, "src") : path.join(__dirname, "..", "src");
@@ -403,6 +405,63 @@ async function cmdOpenFileHistory(uri) {
   await openPanel(repo.root, { query: fileHistoryQuery(rel) });
 }
 
+/**
+ * The history of the lines selected in the editor (or of editor line `line`, from the inline blame
+ * hover). git log -L counts lines in a commit, so the lines are first found in the last commit's copy
+ * of the file: an uncommitted edit above them would otherwise make it follow the wrong lines.
+ */
+async function cmdOpenLineHistory(_uri, line) {
+  // Not awaited: the message's promise only settles when it's dismissed.
+  const say = (msg) => void vscode.window.showInformationMessage(`Git Time Machine: ${msg}`);
+  const editor = vscode.window.activeTextEditor;
+  const doc = editor?.document;
+  if (!doc || doc.uri.scheme !== "file") return say("select some lines in a file to see their history.");
+  let start;
+  let end;
+  if (Number.isSafeInteger(line) && line >= 1 && line <= doc.lineCount) start = end = line;
+  else {
+    const sel = editor.selection;
+    start = sel.start.line + 1;
+    end = sel.end.line + 1;
+    // Selecting whole lines ends the selection at the start of the next line, which isn't picked.
+    if (sel.end.character === 0 && end > start) end--;
+  }
+  const name = path.basename(doc.uri.fsPath);
+  const { openRepo, git } = await core();
+  let repo;
+  try {
+    repo = await openRepo(path.dirname(doc.uri.fsPath));
+  } catch (err) {
+    vscode.window.showErrorMessage(`Git Time Machine: ${err.message}`);
+    return;
+  }
+  const rel = repoRelativePath(repo.root, doc.uri.fsPath);
+  if (!rel) return say(`${name} is not inside ${path.basename(repo.root)}.`);
+  let head;
+  let blob;
+  try {
+    head = await repo.resolve("HEAD");
+  } catch {
+    return say(`${path.basename(repo.root)} has no commits yet, so ${name} has no history.`);
+  }
+  try {
+    blob = await repo.blob(head, rel);
+  } catch {
+    return say(`${name} isn't in the last commit yet, so its lines have no history.`);
+  }
+  if (blob.binary) return say(`${name} is a binary file.`);
+  // blob() stops at 2 MB; matching lines needs the whole file.
+  const committed = blob.truncated ? await git(repo.root, ["cat-file", "blob", `${head}:${rel}`]) : blob.content;
+  const one = start === end;
+  const mapped = mapLineRange(committed, doc.getText(), start, end);
+  if (mapped === undefined) {
+    return say(`${name} changed too much since the last commit to find these lines in it. Commit your changes first, or pick the lines in the file in Git Time Machine.`);
+  }
+  if (!mapped) return say(`${one ? "This line isn't" : "These lines aren't"} committed yet, so ${one ? "it has" : "they have"} no history.`);
+  const local = mapped.start !== start || mapped.end !== end ? { start, end } : null;
+  await openPanel(repo.root, { hash: lineHistoryHash({ rev: head, path: rel, ...mapped, local }) });
+}
+
 async function cmdOpenCommit(arg) {
   if (!arg || typeof arg !== "object") return;
   const { root, hash } = arg;
@@ -574,6 +633,7 @@ function createInlineBlameController() {
         root,
         fileUri: editor.document.uri,
         dateText: info.time ? new Date(info.time * 1000).toLocaleString() : "",
+        line: lineNum,
       }),
       true,
     );
@@ -660,6 +720,7 @@ function activate(context) {
     vscode.commands.registerCommand("gitTm.openReflog", (arg) => cmdOpen(arg, "#/reflog")),
     vscode.commands.registerCommand("gitTm.openInsights", (arg) => cmdOpen(arg, "#/insights")),
     vscode.commands.registerCommand("gitTm.openFileHistory", cmdOpenFileHistory),
+    vscode.commands.registerCommand("gitTm.openLineHistory", cmdOpenLineHistory),
     vscode.commands.registerCommand("gitTm.openCommit", cmdOpenCommit),
     vscode.commands.registerCommand("gitTm.openSettings", () => vscode.commands.executeCommand("workbench.action.openSettings", "@ext:nandhu-44.git-tm")),
     vscode.window.onDidChangeActiveTextEditor((ed) => {

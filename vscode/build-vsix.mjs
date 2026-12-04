@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, "..");
 
 // Files from vscode/ that go into the extension.
-const EXTENSION_FILES = ["extension.cjs", "webview-html.cjs", "webview-bridge.js", "README.md", "icon.png", "activity-icon.svg", "media", ".vscodeignore"];
+const EXTENSION_FILES = ["extension.cjs", "webview-html.cjs", "line-map.cjs", "webview-bridge.js", "README.md", "icon.png", "activity-icon.svg", "media", ".vscodeignore"];
 // Parts of src/ the extension never loads.
 const SKIP_SRC = new Set(["cli.js", "listen-again.js", "types"]);
 
