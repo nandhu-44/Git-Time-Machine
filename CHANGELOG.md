@@ -2,7 +2,9 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
-## Unreleased
+## v2.5.1: Diff highlight fixes
+
+_Released 2026-12-04_
 
 #### Fixes
 - Word highlights in diffs no longer break emoji: when two emoji shared their first half, the highlight landed in the middle of a character and showed as two broken glyphs.
