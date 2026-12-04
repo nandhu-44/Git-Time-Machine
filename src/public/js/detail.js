@@ -220,6 +220,7 @@ export function renderDetail(pane, app, hash, initial = {}) {
     // Lines past the end (the file is shorter at this commit, or only partly shown) can't be picked.
     if (opts.lines && opts.lines.start > rows.length) opts.lines = null;
     const r = opts.lines ? { start: opts.lines.start, end: Math.min(opts.lines.end, rows.length) } : null;
+    const anchor = r ? rows[r.start - 1] : $("tr.sel", table); // a line to keep in place, below
     for (const tr of $$("tr.sel", table)) tr.classList.remove("sel", "sel-first", "sel-last");
     if (r) {
       for (let n = r.start; n <= r.end; n++) rows[n - 1].classList.add("sel");
@@ -229,9 +230,22 @@ export function renderDetail(pane, app, hash, initial = {}) {
     }
     const pick = $(".line-pick", body);
     if (!pick) return;
+    const before = anchor?.getBoundingClientRect().top;
     pick.innerHTML = r
       ? String(html`<button class="btn btn-sm btn-primary" data-act="line-history" title="The commits that changed ${lineRangeLabel(r)}">${raw(icons.history)} History of ${lineRangeLabel(r)}</button><button class="icon-btn" data-act="clear-lines" title="Clear (Esc)" aria-label="Clear the picked lines">${raw(icons.close)}</button>`)
       : "";
+    // In a narrow pane the button wraps the (sticky) bar onto another row, which pushes the code down
+    // under the pointer, so a shift-click could land on the wrong line. Chrome and Firefox keep the
+    // code in place themselves (scroll anchoring), at the next frame; Safari doesn't. So look after
+    // that, and scroll by whatever the line still moved.
+    if (anchor && !scroll) {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const moved = anchor.getBoundingClientRect().top - before;
+          if (moved) pane.scrollTop += moved;
+        }),
+      );
+    }
   }
 
   /** Click a line number to pick it (again to unpick it); shift-click another to pick the lines between. */

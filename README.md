@@ -19,7 +19,7 @@
 
 <br>
 
-![Demo: picking two commits in History, then stepping through every snapshot between them](docs/img/demo.gif)
+![Demo: time travel from main to another branch, stepping through every commit on the way, then the history of a few lines of a file back to when they were written](docs/img/demo.gif)
 
 > **Full documentation:** [git-time-machine.js.org](https://git-time-machine.js.org) covers every feature, the VS Code extension, time travel, keyboard shortcuts, troubleshooting and the JavaScript API.
 

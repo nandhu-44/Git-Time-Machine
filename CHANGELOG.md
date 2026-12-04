@@ -2,6 +2,15 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## Unreleased
+
+#### Fixes
+- **Line history:** the file bar stays at the top while you scroll a file, so *History of lines…* is in reach after picking lines far down a long file.
+- **Line history:** picking a line no longer moves the code under the pointer when the button wraps the file bar onto a second row in a narrow panel (Safari; Chrome and Firefox already kept it still), so a shift-click lands on the line you meant.
+
+#### Notes
+- A new demo for the README and the website: time travel across branches, then line history.
+
 ## v2.5.1: Diff highlight fixes
 
 _Released 2026-12-04_

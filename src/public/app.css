@@ -1693,7 +1693,12 @@ mark.del {
   white-space: nowrap;
 }
 
+/* Sticky under the tabs, like a changed file's header, so the picked lines' History button stays in
+   reach after scrolling down a long file. */
 .file-bar {
+  position: sticky;
+  top: 95px;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
