@@ -469,6 +469,10 @@ export function createHistory(app) {
       renderHead();
       pick(which, commit);
     },
+    /** Esc clears lines picked in the open file before it closes the commit. */
+    clearLines() {
+      return detailCtl?.clearLines?.() ?? false;
+    },
     /** Esc leaves time travel mode first. */
     cancelPicking() {
       if (!travel.picking && !travel.from && !travel.to) return false;

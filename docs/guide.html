@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Documentation · Git Time Machine</title>
-    <meta name="description" content="How to install and use git-tm: the commit graph, diffs, blame, time travel between commits, search, insights, keyboard shortcuts and troubleshooting." />
+    <meta name="description" content="How to install and use git-tm: the commit graph, diffs, blame, line history, time travel between commits, search, insights, keyboard shortcuts and troubleshooting." />
     <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href="https://git-time-machine.js.org/guide.html" />
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
@@ -65,7 +65,7 @@
         <p>Use the full Git Time Machine UI directly inside <strong>VS Code, Cursor, Windsurf, or VSCodium</strong> — free forever, MIT licensed, private repos included, no account, and no telemetry. Install from the <a href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm">Visual Studio Marketplace</a> or <a href="https://open-vsx.org/extension/nandhu-44/git-tm">Open VSX</a>:</p>
         <pre><code class="language-bash">code --install-extension nandhu-44.git-tm</code></pre>
         <ul>
-          <li><strong>Easy ways to open:</strong> click the <strong>Git Time Machine</strong> icon in the Activity Bar, expand the <strong>Git Time Machine</strong> section in the Source Control sidebar, click <code>Git TM</code> in the bottom-left Status Bar, or right-click any file for <em>Open File History in Git Time Machine</em>.</li>
+          <li><strong>Easy ways to open:</strong> click the <strong>Git Time Machine</strong> icon in the Activity Bar, expand the <strong>Git Time Machine</strong> section in the Source Control sidebar, click <code>Git TM</code> in the bottom-left Status Bar, right-click any file for <em>Open File History in Git Time Machine</em>, or select some lines and right-click for <em>Open Line History in Git Time Machine</em>.</li>
           <li><strong>Open in Editor:</strong> jump straight from a commit's diff or file viewer to the current file in VS Code.</li>
           <li><strong>Remote-ready:</strong> communicates directly over VS Code's webview bridge with no local server or open port, so it works over Remote SSH, WSL, Dev Containers, and Codespaces.</li>
           <li><strong>Settings:</strong> <code>gitTm.showStatusBarItem</code> (default <code>true</code>), <code>gitTm.inlineBlame</code> (default <code>false</code> — subtle inline blame on the active line with clickable commit/history links), <code>gitTm.enableEditMode</code> (default <code>false</code> — user/remote settings only, never workspace settings), and <code>gitTm.avatars</code> (default <code>true</code>).</li>
@@ -131,6 +131,9 @@ git-tm --open</code></pre>
           <img src="img/blame.jpg" width="1920" height="1140" loading="lazy" alt="A long source file with blame next to each line" />
           <figcaption>A file at a commit, with blame next to each line.</figcaption>
         </figure>
+        <h3 id="line-history">Line history</h3>
+        <p>To see how a few lines came to be, click a line number in the file, or click one and <kbd>Shift</kbd>-click another for a range, then <strong>History of lines…</strong>. It lists every commit that changed those lines, newest first, each with a diff of just those lines, and follows them back through renames and moves (it uses <code>git log -L</code>). The oldest commit, at the bottom, is where they first appeared. <strong>View in file</strong> opens the file as a commit left it, with the same lines picked; <kbd>j</kbd> <kbd>k</kbd> move between commits and <kbd>Esc</kbd> goes back to the file.</p>
+        <p>In VS Code, select some lines in an editor, right-click and choose <em>Open Line History in Git Time Machine</em>, or click <em>Line History</em> in the inline blame hover. Uncommitted edits are fine: your selection is first matched to the same lines in the last commit, and the page tells you when the numbers differ.</p>
 
         <h2 id="time-travel">Time travel</h2>
         <p>The <strong>Compare</strong> view answers one question: <em>what happens if I move from this point in history to that one?</em> Pick a <strong>From</strong> and a <strong>To</strong>. Each can be a commit, branch, tag or, for To, your working tree. Type a name or short commit id, or use the picker button to search.</p>
@@ -245,7 +248,8 @@ git-tm --open</code></pre>
               <tr><td><kbd>Shift</kbd> + click</td><td>Travel from the open commit to the clicked one</td></tr>
               <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Step through a journey in Compare</td></tr>
               <tr><td><kbd>/</kbd></td><td>Search</td></tr>
-              <tr><td><kbd>Esc</kbd></td><td>Leave time travel mode, close the commit, or clear the search</td></tr>
+              <tr><td>Click a line number, <kbd>Shift</kbd> + click another</td><td>Pick lines in a file to see their history</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>Leave time travel mode or line history, clear picked lines, close the commit, or clear the search</td></tr>
               <tr><td><kbd>g</kbd> then <kbd>h</kbd> / <kbd>c</kbd> / <kbd>r</kbd> / <kbd>i</kbd></td><td>Go to History / Compare / Reflog / Insights</td></tr>
               <tr><td><kbd>?</kbd></td><td>Show all shortcuts</td></tr>
               <tr><td>Right-click, <kbd>Shift</kbd>+<kbd>F10</kbd></td><td>Quick actions for a commit, branch or tag: open, time travel, compare, copy the SHA or name, and Edit in edit mode</td></tr>
@@ -311,6 +315,7 @@ for (const step of trip.path) console.log(step.hash.slice(0, 7), step.subject);<
               <tr><td><code>tree(rev, dir)</code></td><td>Folder listing at a commit.</td></tr>
               <tr><td><code>blob(rev, file)</code></td><td>File contents at a commit.</td></tr>
               <tr><td><code>blame(rev, file)</code></td><td>The commit behind every line.</td></tr>
+              <tr><td><code>lineHistory(options)</code></td><td>The commits that changed some lines of a file, newest first, each with a diff of just those lines (like <code>git log -L</code>), following renames. Options: <code>rev</code>, <code>path</code>, <code>start</code>, <code>end</code>, <code>skip</code>, <code>limit</code>.</td></tr>
               <tr><td><code>reflog(options)</code></td><td>Recent <code>HEAD</code> movements (or another ref's), with lost commits marked. Options: <code>ref</code>, <code>skip</code>, <code>limit</code>.</td></tr>
               <tr><td><code>insights(rev)</code></td><td>Commits per day, the weekly punch card and top contributors.</td></tr>
               <tr><td><code>run(args)</code></td><td>Run any other git command in the repository.</td></tr>

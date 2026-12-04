@@ -13,13 +13,16 @@ const { inlineBlameHoverMarkdown, HOVER_COMMANDS, escapeMarkdown, isCommitId, pa
 test("the blame hover can't be given extra links by a crafted author or subject", () => {
   const md = inlineBlameHoverMarkdown(
     { hash: "a".repeat(40), author: "x](command:workbench.action.terminal.sendSequence?%7B%7D) [y", summary: "[click](command:evil) <img src=x>", time: 1 },
-    { root: "/repo", fileUri: { path: "/repo/f.js" }, dateText: "1/1/2026" },
+    { root: "/repo", fileUri: { path: "/repo/f.js" }, dateText: "1/1/2026", line: 12 },
   );
-  const links = [...md.matchAll(/(?<!\\)\[[^\]]*(?<!\\)\]\((command:[^?)]+)/g)].map((m) => m[1]);
-  assert.deepEqual(links, ["command:gitTm.openCommit", "command:gitTm.openFileHistory"], md);
+  const links = [...md.matchAll(/(?<!\\)\[[^\]]*(?<!\\)\]\((command:[^?)]+)\?([^)]*)\)/g)];
+  assert.deepEqual(links.map((m) => m[1]), ["command:gitTm.openCommit", "command:gitTm.openFileHistory", "command:gitTm.openLineHistory"], md);
+  assert.deepEqual(JSON.parse(decodeURIComponent(links[2][2])), [{ path: "/repo/f.js" }, 12], "Line History gets the file and the hovered line");
   assert.ok(md.includes("\\[click\\]\\(command:evil\\)"), "subject shown literally");
   assert.ok(md.includes("\\<img") && !/(^|[^\\])<img/.test(md), "angle brackets are escaped, so no raw HTML");
-  assert.deepEqual(HOVER_COMMANDS, ["gitTm.openCommit", "gitTm.openFileHistory"]);
+  assert.deepEqual(HOVER_COMMANDS, ["gitTm.openCommit", "gitTm.openFileHistory", "gitTm.openLineHistory"]);
+  const noLine = inlineBlameHoverMarkdown({ hash: "a".repeat(40), author: "Ada", time: 1 }, { root: "/repo", fileUri: {} });
+  assert.ok(!noLine.includes("openLineHistory"), "no Line History link without a line");
   assert.equal(inlineBlameHoverMarkdown({ uncommitted: true, hash: "0".repeat(40) }, { root: "/r", fileUri: {} }), "**Uncommitted changes**");
   assert.equal(escapeMarkdown("a\nb"), "a b", "no line breaks to start new markdown blocks");
 });

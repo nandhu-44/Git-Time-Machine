@@ -10,9 +10,10 @@ Explore your repository's history without leaving the editor: interactive commit
 
 - **Activity Bar sidebar:** the Git Time Machine icon on the left opens buttons for History, Compare & Time Travel, Reflog, Insights and File History, plus **Recent Commits** and **Stashes** views (click one to open it).
 - **Status Bar:** click **`Git TM`** in the bottom-left Status Bar.
-- **Inline Blame hover:** hover any line's blame annotation and click *Open commit in Git Time Machine* or *File History*.
+- **Inline Blame hover:** hover any line's blame annotation and click *Open commit in Git Time Machine*, *File History* or *Line History*.
 - **Source Control view:** click the Git Time Machine button in the Source Control title bar.
 - **File history:** right-click any file in the Explorer or an editor and choose *Open File History in Git Time Machine*.
+- **Line history:** select some lines, right-click and choose *Open Line History in Git Time Machine* to see every commit that changed them, each with just their diff. Uncommitted edits are allowed: your selection is matched to the same lines in the last commit first.
 - **Command Palette:** *Git Time Machine: Open Git Time Machine*.
 
 Inside, **Open diff** on any changed file opens it in VS Code's own side-by-side diff editor. The view updates as soon as VS Code's Git sees a change, and open tabs come back after VS Code restarts.

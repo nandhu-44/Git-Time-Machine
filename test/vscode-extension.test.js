@@ -14,7 +14,37 @@ let dir;
 let repo;
 let other;
 let ext;
+let fake;
 const registered = { commands: new Map(), trees: new Map(), providers: new Map(), serializers: new Map() };
+const messages = []; // information messages shown
+const created = []; // webview panels opened
+
+/** A webview panel that records its page and the messages sent to it. */
+function fakePanel() {
+  const panel = {
+    sent: [],
+    receive: null,
+    webview: {
+      html: "",
+      cspSource: "vscode-webview:",
+      asWebviewUri: (u) => ({ toString: () => `vscode-webview://ext${u.fsPath}` }),
+      onDidReceiveMessage: (fn) => ((panel.receive = fn), { dispose() {} }),
+      postMessage: (m) => panel.sent.push(m),
+    },
+    onDidDispose: (fn) => ((panel.disposed = fn), { dispose() {} }),
+    reveal() {},
+    dispose() {
+      panel.disposed?.();
+    },
+    /** The route the page opens with. */
+    get initialHash() {
+      const m = /<meta name="git-tm-initial-hash" content="([^"]*)"/.exec(panel.webview.html);
+      return m && m[1].replaceAll("&amp;", "&");
+    },
+  };
+  created.push(panel);
+  return panel;
+}
 
 function fakeVscode(workspaceRoot) {
   class EventEmitter {
@@ -57,6 +87,7 @@ function fakeVscode(workspaceRoot) {
       }
     },
     StatusBarAlignment: { Left: 1, Right: 2 },
+    ViewColumn: { Active: -1 },
     DecorationRangeBehavior: { ClosedOpen: 1 },
     ConfigurationTarget: { Global: 1, Workspace: 2 },
     window: {
@@ -70,7 +101,8 @@ function fakeVscode(workspaceRoot) {
       registerWebviewPanelSerializer: (id, s) => (registered.serializers.set(id, s), disposable()),
       onDidChangeActiveTextEditor: disposable,
       onDidChangeTextEditorSelection: disposable,
-      showInformationMessage() {},
+      createWebviewPanel: () => fakePanel(),
+      showInformationMessage: (msg) => messages.push(msg),
       showWarningMessage() {},
       showErrorMessage() {},
     },
@@ -112,7 +144,7 @@ before(async () => {
   init(other, { "secret.txt": "not yours\n" }, "Other");
 
   // Serve our stand-in whenever the extension asks for "vscode".
-  const fake = fakeVscode(repo);
+  fake = fakeVscode(repo);
   const load = Module._load;
   Module._load = function (request, ...rest) {
     return request === "vscode" ? fake : load.call(this, request, ...rest);
@@ -128,7 +160,7 @@ after(() => {
 });
 
 test("activating registers the commands, views, diff provider and tab restore", () => {
-  for (const c of ["gitTm.open", "gitTm.openFileHistory", "gitTm.openCompare", "gitTm.openReflog", "gitTm.openInsights", "gitTm.openCommit", "gitTm.openSettings", "gitTm.refreshViews"]) {
+  for (const c of ["gitTm.open", "gitTm.openFileHistory", "gitTm.openLineHistory", "gitTm.openCompare", "gitTm.openReflog", "gitTm.openInsights", "gitTm.openCommit", "gitTm.openSettings", "gitTm.refreshViews"]) {
     assert.ok(registered.commands.has(c), c);
   }
   for (const v of ["gitTm.launcher", "gitTm.scmLauncher", "gitTm.commits", "gitTm.stashes"]) assert.ok(registered.trees.has(v), v);
@@ -177,4 +209,50 @@ test("a restored tab for a repository that's gone is closed instead of left brok
   let disposed = false;
   await registered.serializers.get("gitTm").deserializeWebviewPanel({ dispose: () => (disposed = true), webview: {} }, { root: path.join(dir, "missing"), hash: "#/" });
   assert.equal(disposed, true);
+});
+
+test("Open Line History finds the editor's lines in the last commit and opens their history", async () => {
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+  const run = registered.commands.get("gitTm.openLineHistory");
+  const at = (l1, c1, l2 = l1, c2 = c1) => ({ start: { line: l1, character: c1 }, end: { line: l2, character: c2 } });
+  const edit = (file, text, selection) =>
+    (fake.window.activeTextEditor = {
+      document: { uri: fake.Uri.file(path.join(repo, file)), lineCount: text.split("\n").length, getText: () => text },
+      selection,
+    });
+  try {
+    // The last commit has "one\ntwo\n". A line added above "two" makes it line 3 in the editor.
+    const opened = created.length;
+    edit("a.txt", "zero\none\ntwo\n", at(2, 0, 2, 3));
+    await run(fake.window.activeTextEditor.document.uri);
+    assert.equal(created.length, opened + 1, "a panel opened");
+    const panel = created.at(-1);
+    assert.equal(panel.initialHash, `#/lines/${head}/a.txt?lines=2&local=3`);
+
+    // With the panel open, it moves to the next lines (once its page is ready). Selecting lines 2-3 as
+    // whole lines ends the selection at the start of line 4, which isn't part of it.
+    edit("a.txt", "zero\none\ntwo\n", at(1, 0, 3, 0));
+    await run();
+    panel.receive({ type: "ready" });
+    assert.deepEqual(panel.sent.at(-1), { type: "navigate", hash: `#/lines/${head}/a.txt?lines=1-2&local=2-3` });
+
+    // From the inline blame hover: one line, given with the file.
+    edit("a.txt", "one\ntwo\n", at(0, 0));
+    await run(fake.window.activeTextEditor.document.uri, 2);
+    assert.deepEqual(panel.sent.at(-1), { type: "navigate", hash: `#/lines/${head}/a.txt?lines=2` }, "no local lines when nothing moved");
+    assert.equal(created.length, opened + 1, "the same panel");
+
+    edit("a.txt", "one\nnew\ntwo\n", at(1, 0, 1, 3));
+    await run();
+    assert.equal(messages.at(-1), "Git Time Machine: This line isn't committed yet, so it has no history.");
+    edit("new.txt", "fresh\n", at(0, 0));
+    await run();
+    assert.equal(messages.at(-1), "Git Time Machine: new.txt isn't in the last commit yet, so its lines have no history.");
+    fake.window.activeTextEditor = undefined;
+    await run();
+    assert.equal(messages.at(-1), "Git Time Machine: select some lines in a file to see their history.");
+    assert.equal(created.length, opened + 1, "none of those opened anything");
+  } finally {
+    fake.window.activeTextEditor = undefined;
+  }
 });

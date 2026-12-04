@@ -47,7 +47,7 @@ Install from the [Visual Studio Marketplace](https://marketplace.visualstudio.co
 code --install-extension nandhu-44.git-tm
 ```
 
-- Open from the **Activity Bar** (with *Recent Commits* and *Stashes* views), the **Source Control** title bar, the **`Git TM`** Status Bar button, right-click any file for **File History**, or hover **inline blame** (`gitTm.inlineBlame`) to jump straight to a commit.
+- Open from the **Activity Bar** (with *Recent Commits* and *Stashes* views), the **Source Control** title bar, the **`Git TM`** Status Bar button, right-click any file for **File History**, select lines and right-click for **Line History**, or hover **inline blame** (`gitTm.inlineBlame`) to jump straight to a commit.
 - **Open diff** shows a change in VS Code's own diff editor, and **Open in Editor** jumps back to the file. The view refreshes as soon as VS Code's Git sees a change, and tabs come back after a restart.
 - Runs directly inside VS Code with no local server or port, so it works over **Remote SSH, WSL, Dev Containers, and Codespaces** — free forever, private repos included, no account, no telemetry.
 - Read-only by default; turn on `gitTm.enableEditMode` in your **User** settings to enable safe history editing.
@@ -103,6 +103,7 @@ While it runs, press `o` in the terminal to open the browser, `r` to restart the
 - Walk the file tree as it was at any commit
 - View a file at any point in time, with `git blame` alongside
 - File history that follows renames
+- Line history: click a line number (shift-click for a range) to see every commit that changed those lines, newest first, each with just their diff (`git log -L`), following the lines through renames
 
 **Time travel (Compare)**
 - Travel from any commit, branch or tag to any other, or to your working tree, and see exactly what changes

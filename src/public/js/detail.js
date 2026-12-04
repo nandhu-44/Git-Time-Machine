@@ -1,17 +1,19 @@
 // Commit detail pane: metadata, changed files, and a file browser with blame.
 
-import { api, html, raw, esc, $, avatar, refBadges, relTime, fullDate, short, bytes, plural, icons, copyText, loading, errorBox, empty, shownEmail, WORKTREE, INDEX } from "./ui.js";
+import { api, html, raw, esc, $, $$, avatar, refBadges, relTime, fullDate, short, bytes, plural, icons, copyText, loading, errorBox, empty, shownEmail, WORKTREE, INDEX } from "./ui.js";
 import { mountChanges } from "./diff.js";
 import { detectLanguage, highlightLine } from "./highlight.js";
 import { openEdit } from "./edit.js";
 import { openCommands } from "./commands.js";
+import { formatLineRange, lineRangeLabel, linesHash } from "./lines.js";
 
 const enc = (p) => p.split("/").map(encodeURIComponent).join("/");
 
 export function renderDetail(pane, app, hash, initial = {}) {
   let alive = true;
   let commit = null;
-  let opts = { tab: "changes", path: "", parent: 0, ...initial };
+  let opts = { tab: "changes", path: "", parent: 0, lines: null, ...initial };
+  let anchor = opts.lines?.start ?? null; // where a shift-click range starts
   const isWt = hash === WORKTREE;
   // A stash is a commit whose first parent is where it was made; show it as such.
   const stash = (app.repo.stashes || []).find((s) => s.hash === hash) || null;
@@ -199,10 +201,58 @@ export function renderDetail(pane, app, hash, initial = {}) {
         ${globalThis.gitTmBridge?.openFile ? html`<button class="btn btn-sm" data-act="open-editor" title="Open current file in VS Code">${raw(icons.external)} Open in Editor</button>` : ""}
         <button class="btn btn-sm" data-act="file-history">${raw(icons.history)} History</button>
         ${blob.binary ? "" : html`<button class="btn btn-sm" data-act="copy-file">${raw(icons.copy)} Copy</button>`}
+        ${blob.binary ? "" : html`<span class="line-pick"></span>`}
       </div>
       ${blob.binary ? empty("Binary file", "Binary content is not displayed.") : raw(codeTable(lines, bl, path))}
       ${blob.truncated ? html`<div class="diff-note">File truncated (showing the first 2 MB)</div>` : ""}`);
     body._content = blob.content;
+    showLines({ scroll: true });
+  }
+
+  // ---------------------------------------------------------------- picking lines
+
+  /** Mark the picked lines in the file and offer their history. */
+  function showLines({ scroll = false } = {}) {
+    const body = $(".detail-body", pane);
+    const table = body && $(".code-view", body);
+    if (!table) return;
+    const rows = table.tBodies[0].rows;
+    // Lines past the end (the file is shorter at this commit, or only partly shown) can't be picked.
+    if (opts.lines && opts.lines.start > rows.length) opts.lines = null;
+    const r = opts.lines ? { start: opts.lines.start, end: Math.min(opts.lines.end, rows.length) } : null;
+    for (const tr of $$("tr.sel", table)) tr.classList.remove("sel", "sel-first", "sel-last");
+    if (r) {
+      for (let n = r.start; n <= r.end; n++) rows[n - 1].classList.add("sel");
+      rows[r.start - 1].classList.add("sel-first");
+      rows[r.end - 1].classList.add("sel-last");
+      if (scroll) rows[r.start - 1].scrollIntoView({ block: "center" });
+    }
+    const pick = $(".line-pick", body);
+    if (!pick) return;
+    pick.innerHTML = r
+      ? String(html`<button class="btn btn-sm btn-primary" data-act="line-history" title="The commits that changed ${lineRangeLabel(r)}">${raw(icons.history)} History of ${lineRangeLabel(r)}</button><button class="icon-btn" data-act="clear-lines" title="Clear (Esc)" aria-label="Clear the picked lines">${raw(icons.close)}</button>`)
+      : "";
+  }
+
+  /** Click a line number to pick it (again to unpick it); shift-click another to pick the lines between. */
+  function pickLine(n, extend) {
+    const r = opts.lines;
+    if (extend && anchor) opts.lines = { start: Math.min(anchor, n), end: Math.max(anchor, n) };
+    else if (r && r.start === n && r.end === n) opts.lines = null;
+    else {
+      opts.lines = { start: n, end: n };
+      anchor = n;
+    }
+    setLines(opts.lines);
+  }
+
+  function setLines(r) {
+    opts.lines = r;
+    if (!r) anchor = null;
+    // Keep the pick in the address, so Back from line history comes back to it, without loading the
+    // file again (a hash change would).
+    globalThis.history.replaceState(null, "", link("files", opts.path) + (r ? `?lines=${formatLineRange(r)}` : ""));
+    showLines();
   }
 
   function codeTable(lines, bl, path) {
@@ -238,6 +288,8 @@ export function renderDetail(pane, app, hash, initial = {}) {
   // ---------------------------------------------------------------- events
 
   pane.onclick = (e) => {
+    const ln = e.target.closest(".code-view td.ln");
+    if (ln && Number(ln.dataset.n)) return pickLine(Number(ln.dataset.n), e.shiftKey);
     const t = e.target.closest("[data-act]");
     if (!t) return;
     switch (t.dataset.act) {
@@ -262,7 +314,22 @@ export function renderDetail(pane, app, hash, initial = {}) {
         return app.showFileHistory(opts.path);
       case "copy-file":
         return copyText($(".detail-body", pane)._content ?? "", "File copied");
+      case "line-history":
+        if (!opts.lines || !opts.path) return;
+        return app.navigate(linesHash({ rev: commit.hash, path: opts.path, ...opts.lines }));
+      case "clear-lines":
+        return setLines(null);
     }
+  };
+  // Shift-click on line numbers picks a range; without this the browser also selects the text between.
+  pane.onmousedown = (e) => {
+    if (e.shiftKey && e.target.closest(".code-view td.ln")) e.preventDefault();
+  };
+  // Say what a line number click does when one is hovered. Set here rather than on every row, which
+  // would add a title to each of up to 20,000 lines.
+  pane.onmouseover = (e) => {
+    const ln = e.target.closest(".code-view td.ln");
+    if (ln && !ln.title) ln.title = "Click for this line's history, Shift + click for a range";
   };
   pane.onchange = (e) => {
     if (e.target.dataset.act === "parent") {
@@ -274,8 +341,15 @@ export function renderDetail(pane, app, hash, initial = {}) {
   return {
     update(next) {
       const tabChanged = next.tab !== opts.tab;
+      const sameFile = !tabChanged && opts.tab === "files" && next.path === opts.path;
       opts = { ...opts, ...next };
+      if (!sameFile) anchor = opts.lines?.start ?? null;
       if (!commit) return;
+      // Only the picked lines changed (Back from line history): mark them in the file that's already shown.
+      if (sameFile && $(".code-view", pane)) {
+        anchor = opts.lines?.start ?? anchor;
+        return showLines({ scroll: true });
+      }
       if (tabChanged) {
         draw();
         pane.scrollTop = 0;
@@ -284,6 +358,12 @@ export function renderDetail(pane, app, hash, initial = {}) {
         const tabs = $(".detail-tabs", pane);
         if (tabs && tabs.getBoundingClientRect().top < pane.getBoundingClientRect().top) tabs.scrollIntoView();
       }
+    },
+    /** Esc: unpick the lines picked in the open file. False when none are. */
+    clearLines() {
+      if (!opts.lines || opts.tab !== "files" || !$(".code-view", pane)) return false;
+      setLines(null);
+      return true;
     },
     destroy() {
       alive = false;

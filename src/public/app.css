@@ -1724,6 +1724,39 @@ mark.del {
   background: var(--bg-hover);
 }
 
+/* Picking lines for their history: click a line number, shift-click another for a range. */
+.code-view td.ln {
+  cursor: pointer;
+}
+
+.code-view td.ln:hover {
+  color: var(--text);
+  opacity: 1;
+}
+
+.code-view tr.sel td,
+.code-view tr.sel:hover td.code {
+  background: var(--accent-soft);
+}
+
+.code-view tr.sel td.ln {
+  color: var(--accent);
+  opacity: 1;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* Last in the file bar, so on a narrow pane it is what wraps, onto its own row on the right. */
+.line-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.line-pick:empty {
+  display: none;
+}
+
 .code-view.blame .blame-cell {
   width: 210px;
   padding: 0 8px !important;
@@ -2857,6 +2890,136 @@ dialog.help .btn {
   display: flex;
   justify-content: center;
   margin-top: 16px;
+}
+
+/* ------------------------------------------------------------------ line history */
+
+.lines-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.lines-back span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+}
+
+.lines-back:hover {
+  color: var(--text);
+}
+
+.lines-head p {
+  overflow-wrap: anywhere;
+}
+
+.lines-note {
+  margin-top: -6px !important;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  color: var(--text-2);
+}
+
+.lines-list {
+  display: grid;
+  gap: 12px;
+}
+
+.lh-entry {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+}
+
+.lh-entry.focused {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.lh-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+
+.lh-title {
+  display: grid;
+  min-width: 0;
+}
+
+.lh-subject,
+.lh-title .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lh-subject {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.lh-subject:hover {
+  text-decoration: underline;
+}
+
+.lh-head .btn,
+.lh-head .sha-link,
+.lh-head .avatar {
+  flex-shrink: 0;
+}
+
+.lh-diff {
+  overflow-x: auto;
+}
+
+.lh-note {
+  margin: 0;
+  padding: 9px 12px;
+}
+
+.lines-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.lines-status .empty {
+  align-self: stretch;
+}
+
+.lines-end {
+  margin: 0;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .lh-head {
+    flex-wrap: wrap;
+  }
+
+  .lh-title {
+    flex: 1 1 calc(100% - 40px);
+  }
+
+  .lh-head .spacer {
+    display: none;
+  }
 }
 
 /* ------------------------------------------------------------------ responsive */

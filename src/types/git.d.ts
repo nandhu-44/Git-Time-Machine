@@ -186,6 +186,48 @@ export interface Blame {
   commits: Record<string, { author?: string; email?: string; date?: number; subject?: string }>;
 }
 
+export interface LineHistoryOptions {
+  /** Revision whose copy of the file the line numbers refer to. Default: `"HEAD"`. */
+  rev?: string;
+  /** The file, relative to the repository root. */
+  path: string;
+  /** First line, counting from 1. */
+  start: number;
+  /** Last line, inclusive. Default: `start`. */
+  end?: number;
+  skip?: number;
+  /** Page size, 1 to 100. Default 30. */
+  limit?: number;
+}
+
+export interface LineChange {
+  hash: string;
+  parents: string[];
+  author: string;
+  email: string;
+  /** Author date, Unix seconds. */
+  date: number;
+  subject: string;
+  /** The file's name in this commit: older than `LineHistory.path` if it was renamed since. Missing for a merge. */
+  path?: string;
+  /** The file's name in the parent, when this commit renamed it. */
+  oldPath?: string;
+  /** Unified diff of just the tracked lines. Empty for a merge: its branches' commits show the changes. */
+  patch: string;
+}
+
+export interface LineHistory {
+  /** The commit the line numbers refer to. */
+  rev: string;
+  path: string;
+  start: number;
+  end: number;
+  /** Newest first. */
+  commits: LineChange[];
+  /** True when there are no more pages. */
+  done: boolean;
+}
+
 export interface ReflogOptions {
   /** Ref whose reflog to read. Default: `"HEAD"`. */
   ref?: string;
@@ -263,6 +305,8 @@ export interface Repo {
   tree(rev: string, dir?: string): Promise<{ rev: string; path: string; entries: TreeEntry[] }>;
   blob(rev: string, file: string): Promise<Blob>;
   blame(rev: string, file: string): Promise<Blame>;
+  /** The commits that changed some lines of a file, with how they changed (`git log -L`), following renames. */
+  lineHistory(options: LineHistoryOptions): Promise<LineHistory>;
   /** Recent reflog entries (default HEAD) with orphaned-commit detection. */
   reflog(options?: ReflogOptions): Promise<ReflogPage>;
   /** Activity for one revision, or for all branches when omitted. */

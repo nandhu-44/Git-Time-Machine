@@ -18,10 +18,10 @@ Browser (`api()` in `src/public/js/ui.js`) -> HTTP route (`src/server.js`) -> `R
 - `src/server.js` — `createApiHandler()` (transport-agnostic JSON API: routes, validation, edit tokens) and `createServer()` (`node:http`: loopback Host check, strict CSP, CSRF header check, static files). Edit routes only with `--edit`.
 - `src/cli.js` — CLI arg parsing (`node:util` `parseArgs`), startup, interactive TTY shortcuts.
 - `src/index.js` & `src/types/*.d.ts` — Public JS API and TypeScript declarations.
-- `src/public/` — Vanilla ESM frontend (`app.css`, `index.html`, `js/{main,history,compare,detail,diff,highlight,graph,reflog,insights,edit,ui}.js`).
+- `src/public/` — Vanilla ESM frontend (`app.css`, `index.html`, `js/{main,history,compare,detail,diff,highlight,graph,reflog,insights,lines,route,edit,ui}.js`).
 - `test/` — `node:test` suites using throwaway git repos from `test/fixture.js`.
 - `docs/` — Static GitHub Pages site (`git-time-machine.js.org`).
-- `vscode/` — VS Code extension (not in the npm package). `vscode/e2e/` runs the extension inside a real VS Code in CI (`@vscode/test-electron`, installed only in that job). `extension.cjs` serves `src/public` in a webview and answers its API calls over `postMessage` with `createApiHandler()`; `webview-bridge.js` is the page side; `webview-html.cjs` rewrites asset URLs and adds the webview CSP; `build-vsix.mjs` packages `git-tm-<version>.vsix` with the root version. Released from the same tag as npm.
+- `vscode/` — VS Code extension (not in the npm package). `vscode/e2e/` runs the extension inside a real VS Code in CI (`@vscode/test-electron`, installed only in that job). `extension.cjs` serves `src/public` in a webview and answers its API calls over `postMessage` with `createApiHandler()`; `webview-bridge.js` is the page side; `webview-html.cjs` rewrites asset URLs and adds the webview CSP; `line-map.cjs` matches editor lines to the last commit's for Open Line History; `build-vsix.mjs` packages `git-tm-<version>.vsix` with the root version. Released from the same tag as npm.
 
 ## Non-Negotiable Rules
 
