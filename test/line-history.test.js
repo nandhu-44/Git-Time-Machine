@@ -63,7 +63,9 @@ test("line history lists the commits that changed the lines, newest first, with 
   assert.equal(c.author, "Ada Lovelace");
   assert.equal(c.email, "ada@example.com");
   assert.equal(typeof c.date, "number");
-  assert.equal(c.patch, "diff --git a/src/a.txt b/src/a.txt\n--- a/src/a.txt\n+++ b/src/a.txt\n@@ -2,0 +2,1 @@\n+there\n");
+  // Newer git (2.56 in CI) adds an "index <old>..<new> <mode>" line to -L diffs; 2.43 doesn't.
+  assert.match(c.patch, /^diff --git a\/src\/a\.txt b\/src\/a\.txt\n(index [0-9a-f]+\.\.[0-9a-f]+( \d+)?\n)?--- a\/src\/a\.txt\n\+\+\+ b\/src\/a\.txt\n@@ -2,0 \+2,1 @@\n\+there\n$/);
+  assert.equal(c.path, "src/a.txt");
 });
 
 test("it follows the lines back through a rename", async () => {
