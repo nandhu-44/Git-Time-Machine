@@ -2,7 +2,9 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
-## Unreleased
+## v2.6.0: Blame before this change
+
+_Released 2026-12-04_
 
 #### New
 - **Blame: before this change.** The commit blame shows is often just a reformat or a rename. Each blame entry now has an arrow that opens the file as it was just before that commit, with the same line picked and blame still on, so you can keep stepping back through older versions of the code. It follows renames, and Back returns to where you were. Blame is also kept in the address (`?blame=1`), so links and Back keep it.
