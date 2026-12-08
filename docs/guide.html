@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Documentation · Git Time Machine</title>
+    <title>Guide · Git Time Machine</title>
     <meta name="description" content="How to install and use git-tm: the commit graph, diffs, blame, line history, time travel between commits, search, insights, keyboard shortcuts and troubleshooting." />
     <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href="https://git-time-machine.js.org/guide.html" />
@@ -11,12 +11,13 @@
     <link rel="stylesheet" href="style.css" />
     <script src="site.js"></script>
   </head>
-  <body>
+  <body class="docs-page">
     <header class="site-header">
       <nav class="nav" aria-label="Main">
         <a class="brand" href="./"><img src="logo.svg" width="28" height="28" alt="" /><span>Git Time Machine</span></a>
         <div class="nav-links">
-          <a href="guide.html" aria-current="page">Docs</a>
+          <a href="guide.html" aria-current="page">Guide</a>
+          <a href="api.html">API</a>
           <a href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm">VS Code</a>
           <a href="https://github.com/nandhu-44/Git-Time-Machine">GitHub</a>
           <a href="https://www.npmjs.com/package/git-tm">npm</a>
@@ -27,31 +28,20 @@
       </nav>
     </header>
 
-    <div class="guide">
-      <nav class="toc" aria-label="On this page">
-        <p>On this page</p>
-        <ol>
-          <li><a href="#install">Install</a></li>
-          <li><a href="#vscode">VS Code extension</a></li>
-          <li><a href="#usage">Usage</a></li>
-          <li><a href="#history">History</a></li>
-          <li><a href="#commits">Commits and diffs</a></li>
-          <li><a href="#browse">Browse and blame</a></li>
-          <li><a href="#time-travel">Time travel</a></li>
-          <li><a href="#reflog">Reflog</a></li>
-          <li><a href="#search">Search</a></li>
-          <li><a href="#insights">Insights</a></li>
-          <li><a href="#edit-mode">Edit mode</a></li>
-          <li><a href="#shortcuts">Keyboard shortcuts</a></li>
-          <li><a href="#privacy">Privacy and safety</a></li>
-          <li><a href="#troubleshooting">Troubleshooting</a></li>
-          <li><a href="#api">JavaScript API</a></li>
-          <li><a href="#how-it-works">How it works</a></li>
-          <li><a href="#contributing">Contributing</a></li>
-        </ol>
-      </nav>
+    <div class="docs">
+      <aside class="docs-side" id="docs-side" aria-label="Guide">
+        <div class="docs-search"><input type="search" id="docs-filter" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" /><kbd>/</kbd></div>
+        <nav class="docs-nav">
+          <div class="docs-group"><p>Getting started</p><ul><li><a href="#install">Install</a></li><li><a href="#vscode">VS Code extension</a></li><li><a href="#usage">Usage</a></li><li><a href="#options" class="sub">Options</a></li></ul></div>
+          <div class="docs-group"><p>Using git-tm</p><ul><li><a href="#history">History</a></li><li><a href="#commits">Commits and diffs</a></li><li><a href="#browse">Browse and blame</a></li><li><a href="#line-history" class="sub">Line and function history</a></li><li><a href="#time-travel">Time travel</a></li><li><a href="#picking" class="sub">Picking commits</a></li><li><a href="#reflog">Reflog</a></li><li><a href="#search">Search</a></li><li><a href="#insights">Insights</a></li><li><a href="#edit-mode">Edit mode</a></li><li><a href="#shortcuts">Keyboard shortcuts</a></li></ul></div>
+          <div class="docs-group"><p>Reference</p><ul><li><a href="#privacy">Privacy and safety</a></li><li><a href="#troubleshooting">Troubleshooting</a></li><li><a href="#api">JavaScript API</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#contributing">Contributing</a></li></ul></div>
+          <div class="docs-group"><p>Library</p><ul><li><a href="api.html">API reference →</a></li></ul></div>
+        </nav>
+        <p class="docs-empty" hidden>Nothing matches.</p>
+      </aside>
 
-      <main class="content">
+      <main class="docs-main content">
+        <button class="docs-menu" type="button" aria-controls="docs-side" aria-expanded="false">Contents</button>
         <h1>Documentation</h1>
         <p class="lede">Everything you need to explore a repository with git-tm, from the first run to time travel.</p>
 
@@ -78,7 +68,7 @@
         <p>While it runs, the terminal has shortcuts of its own: <kbd>o</kbd> opens the browser, <kbd>r</kbd> restarts the server, <kbd>h</kbd> lists the keys, and <kbd>q</kbd> or <kbd>Ctrl</kbd>+<kbd>C</kbd> stops the server. They are only active in an interactive terminal, so scripts and CI are unaffected.</p>
 
         <h3 id="git-subcommand">As a Git subcommand</h3>
-        <p>Git runs any program named <code>git-&lt;name&gt;</code> on your <code>PATH</code> as <code>git &lt;name&gt;</code>. npm installs the program as <code>git-tm</code>, so <code>git tm</code> and <code>git-tm</code> are the same thing. These all work:</p>
+        <p>Git runs any program named <code>git-&lt;name&gt;</code> on your <code>PATH</code> as <code>git &lt;name&gt;</code>. Installing the package puts a program named <code>git-tm</code> there, so <code>git tm</code> and <code>git-tm</code> are the same thing. These all work:</p>
         <pre><code class="language-bash">git tm
 git tm ../other-repo
 git -C ../other-repo tm
@@ -132,13 +122,21 @@ git-tm --open</code></pre>
           <img src="img/blame.jpg" width="1920" height="1140" loading="lazy" alt="A long source file with blame next to each line" />
           <figcaption>A file at a commit, with blame next to each line.</figcaption>
         </figure>
-        <h3 id="line-history">Line history</h3>
+        <h3 id="line-history">Line and function history</h3>
         <p>To see how a few lines came to be, click a line number in the file, or click one and <kbd>Shift</kbd>-click another for a range, then <strong>History of lines…</strong>. It lists every commit that changed those lines, newest first, each with a diff of just those lines, and follows them back through renames and moves (it uses <code>git log -L</code>). The oldest commit, at the bottom, is where they first appeared. <strong>View in file</strong> opens the file as a commit left it, with the same lines picked; <kbd>j</kbd> <kbd>k</kbd> move between commits and <kbd>Esc</kbd> goes back to the file.</p>
         <p><strong>Function history.</strong> When the picked lines are inside a function, method or class, a second button, <strong>History of <code>name()</code></strong>, follows the whole of it instead: the same history, over all of the function's lines in that commit, as <code>git log -L :name:file</code> does. It finds functions in JavaScript and TypeScript, Python, Go, Rust, C and C++, Java, C#, Kotlin, Swift, PHP, Ruby and shell scripts.</p>
+        <figure>
+          <img src="img/lines-pick.jpg" width="1920" height="1140" loading="lazy" alt="A file in the Files tab with lines 1054 to 1056 picked, and two buttons: History of lines 1054–1056 and History of onFileChange()" />
+          <figcaption>Lines picked inside <code>onFileChange</code>: follow just them, or the whole function.</figcaption>
+        </figure>
+        <figure>
+          <img src="img/function-history.jpg" width="1920" height="1140" loading="lazy" alt="History of onFileChange(): the commits that changed the function, newest first, each with a diff of just its lines" />
+          <figcaption>Function history: every commit that changed <code>onFileChange</code>, each with just its diff.</figcaption>
+        </figure>
         <p>In VS Code, select some lines in an editor, right-click and choose <em>Open Line History in Git Time Machine</em>, or click <em>Line History</em> in the inline blame hover. <em>Open Function History in Git Time Machine</em> does the same for the function around the cursor, found with your language's own outline when there is one. Uncommitted edits are fine: your selection is first matched to the same lines in the last commit, and the page tells you when the numbers differ.</p>
 
         <h2 id="time-travel">Time travel</h2>
-        <p>The <strong>Compare</strong> view answers one question: <em>what happens if I move from this point in history to that one?</em> Pick a <strong>From</strong> and a <strong>To</strong>. Each can be a commit, branch, tag or, for To, your working tree. Type a name or short commit id, or use the picker button to search.</p>
+        <p>The <strong>Compare</strong> view answers one question: <em>what happens if I move from this point in history to that one?</em> Pick a <strong>From</strong> and a <strong>To</strong>. Each can be a commit, branch, tag or, for To, your working tree. Type a name or short commit id, or use the picker button next to each field: it lists branches and tags, then commits, and searches like the search box (text, <code>author:</code>, <code>path:</code>, <code>file:</code>, <code>code:</code> or a commit id). <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Enter</kbd> choose; <strong>Show more</strong> goes further back.</p>
 
         <h3 id="directions">Directions</h3>
         <div class="table-wrap">
@@ -280,84 +278,16 @@ git-tm --open</code></pre>
         <p>Run git-tm inside a repository or pass its path: <code>git tm path/to/repo</code>.</p>
 
         <h2 id="api">JavaScript API</h2>
-        <p>Everything the web interface uses is also a library, so you can build your own tools on git-tm: scripts, CI reports, editor extensions or a different front end. It is an ES module with TypeScript declarations included and, like the CLI, no dependencies.</p>
+        <p>Everything the web interface does is also a library, so you can build your own tools on git-tm: scripts, CI reports, editor extensions or a different front end. It's an ES module with TypeScript declarations and, like the CLI, no dependencies.</p>
         <pre><code class="language-bash">npm install git-tm</code></pre>
-
-        <h3 id="api-repo">Reading a repository</h3>
-        <p><code>openRepo()</code> finds the repository that contains a folder and returns a <code>Repo</code>. Every method accepts any revision git understands: a branch, tag, commit id or <code>HEAD~3</code>.</p>
         <pre><code class="language-js">import { openRepo } from "git-tm";
 
 const repo = await openRepo(".");
-
-const { branch, branches, tags } = await repo.info();
-const { commits } = await repo.log({ ref: "main", limit: 20 });
-const commit = await repo.commit("HEAD");
-const { files, additions, deletions } = await repo.files("HEAD~1", "HEAD");
-const { patch } = await repo.patch("HEAD~1", "HEAD", "README.md");</code></pre>
-
-        <h3 id="api-travel">Time travel</h3>
-        <p><code>range(from, to)</code> answers the same question as the Compare view: which commits a move applies and undoes, and the snapshots on the way.</p>
-        <pre><code class="language-js">const trip = await repo.range("v1.0.0", "main");
-
-console.log(`${trip.addedCount} commits applied, ${trip.removedCount} undone`);
-for (const step of trip.path) console.log(step.hash.slice(0, 7), step.subject);</code></pre>
-
-        <h3 id="api-reference">Repo methods</h3>
-        <div class="table-wrap">
-          <table class="stack">
-            <thead><tr><th>Method</th><th>Returns</th></tr></thead>
-            <tbody>
-              <tr><td><code>info()</code></td><td>Current branch, <code>HEAD</code>, branches with ahead/behind counts, remote branches, tags, stashes, and the number of uncommitted changes (also split into staged, not staged and untracked).</td></tr>
-              <tr><td><code>log(options)</code></td><td>One page of commits. Options: <code>ref</code>, <code>skip</code>, <code>limit</code>, <code>message</code>, <code>author</code>, <code>code</code> (like <code>git log -S</code>), <code>path</code>, <code>follow</code>.</td></tr>
-              <tr><td><code>commit(rev)</code></td><td>Full commit details, including the message body and branch and tag badges.</td></tr>
-              <tr><td><code>containedIn(rev)</code></td><td>Branches, remote branches and tags that contain a commit.</td></tr>
-              <tr><td><code>files(from, to)</code></td><td>Changed files with status, renames and line counts. Pass <code>WORKTREE</code> as <code>to</code> for uncommitted changes, <code>INDEX</code> as <code>to</code> for staged changes, or <code>INDEX</code> → <code>WORKTREE</code> for changes not staged yet.</td></tr>
-              <tr><td><code>patch(from, to, file)</code></td><td>The unified diff for one file.</td></tr>
-              <tr><td><code>range(from, to)</code></td><td>Commits applied and undone between two points, the merge base, and the step-by-step path.</td></tr>
-              <tr><td><code>tree(rev, dir)</code></td><td>Folder listing at a commit.</td></tr>
-              <tr><td><code>blob(rev, file)</code></td><td>File contents at a commit.</td></tr>
-              <tr><td><code>blame(rev, file)</code></td><td>The commit behind every line, each line's number in that commit, and for each commit the file's name there and the parent its lines came from (<code>previous</code>).</td></tr>
-              <tr><td><code>lineHistory(options)</code></td><td>The commits that changed some lines of a file, newest first, each with a diff of just those lines (like <code>git log -L</code>), following renames. Options: <code>rev</code>, <code>path</code>, <code>start</code>, <code>end</code>, <code>skip</code>, <code>limit</code>.</td></tr>
-              <tr><td><code>reflog(options)</code></td><td>Recent <code>HEAD</code> movements (or another ref's), with lost commits marked. Options: <code>ref</code>, <code>skip</code>, <code>limit</code>.</td></tr>
-              <tr><td><code>insights(rev)</code></td><td>Commits per day, the weekly punch card and top contributors.</td></tr>
-              <tr><td><code>run(args)</code></td><td>Run any other git command in the repository.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>Failures throw a <code>GitError</code> with a <code>status</code> code (400 for bad input, 404 for an unknown revision). The declaration files describe every field; your editor shows them as you type.</p>
-
-        <h3 id="api-server">Embedding the web interface</h3>
-        <p>Serve the git-tm interface from your own script, for example with a fixed port or for a repository chosen at run time:</p>
-        <pre><code class="language-js">import { openRepo, createServer, listen } from "git-tm";
-
-const repo = await openRepo("path/to/repo");
-const server = createServer(repo, { avatars: false });
-const port = await listen(server, 7890, "127.0.0.1");
-console.log(`http://localhost:${port}`);</code></pre>
-        <div class="note"><p>Keep the host on <code>127.0.0.1</code> unless you trust everyone on the network: anyone who can reach the server can read the repository.</p></div>
-
-        <h3 id="api-graph">Commit graph layout</h3>
-        <p>The lane algorithm behind the History graph is pure and works in Node and the browser. Give it commits newest first; each one gets a <code>g</code> property with its column and the lines to draw. Pass the same state again to lay out the next page.</p>
-        <pre><code class="language-js">import { createLayout, layout } from "git-tm/graph";
-
-const state = createLayout();
-layout(state, commits);
-for (const c of commits) console.log(c.g.col, c.g.down, c.g.pass);</code></pre>
-
-        <h3 id="api-entry-points">Entry points</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Import</th><th>Exports</th></tr></thead>
-            <tbody>
-              <tr><td><code>git-tm</code></td><td><code>openRepo</code>, <code>git</code>, <code>GitError</code>, <code>WORKTREE</code>, <code>webUrl</code>, <code>createServer</code>, <code>listen</code>, <code>createLayout</code>, <code>layout</code></td></tr>
-              <tr><td><code>git-tm/git</code></td><td><code>openRepo</code>, <code>git</code>, <code>GitError</code>, <code>WORKTREE</code>, <code>webUrl</code></td></tr>
-              <tr><td><code>git-tm/server</code></td><td><code>createServer</code>, <code>listen</code></td></tr>
-              <tr><td><code>git-tm/edit</code></td><td><code>planEdit</code>, <code>applyEdit</code>, <code>listBackups</code>, <code>undoEdit</code></td></tr>
-              <tr><td><code>git-tm/graph</code></td><td><code>createLayout</code>, <code>layout</code>, <code>rowSvg</code></td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>The package is ESM only. From CommonJS, use <code>await import("git-tm")</code>, or <code>require("git-tm")</code> on Node 20.19 or 22.12 and newer.</p>
+const { commits } = await repo.log({ limit: 10 });
+const trip = await repo.range("v1.0.0", "main");
+const { lines } = await repo.blame("HEAD", "README.md");</code></pre>
+        <p>The <a href="api.html"><strong>API reference</strong></a> covers every function, method and type, with examples: reading a repository, line history, time travel, edit mode with undo, serving the interface from your own script, and the commit graph layout.</p>
+        <div class="pager"><a class="btn" href="api.html">Open the API reference →</a></div>
 
         <h2 id="how-it-works">How it works</h2>
         <p>git-tm starts a small HTTP server built only on Node's standard library. It asks <code>git</code> for machine-readable output (for example <code>git log --format=…</code>, <code>git diff --raw -z</code>, <code>git blame --porcelain</code>), so it supports everything your installed git does: worktrees, submodules, SHA-256 repositories and <code>.mailmap</code>. The interface is plain HTML, CSS and JavaScript modules, with no framework and no build step.</p>

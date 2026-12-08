@@ -123,3 +123,38 @@ test("in VS Code, a mouse click leaves no focus outline; keyboard focus keeps on
   assert.match(APP_CSS, /html\.in-vscode :is\(a, input, select, textarea\):focus:not\(:focus-visible\) \{\s*outline: none;/);
   assert.match(APP_CSS, /html\.in-vscode :focus-visible \{\s*outline: 1px solid var\(--vscode-focusBorder\);/);
 });
+
+test("the address is saved for restarts after replaceState too, as picking lines uses it", () => {
+  const saved = [];
+  const location = { hash: "#/commit/abc/files/a.js" };
+  const history = {
+    replaceState(_state, _title, url) {
+      location.hash = url;
+    },
+  };
+  const ctx = {
+    location,
+    history,
+    acquireVsCodeApi: () => ({ postMessage() {}, setState: (s) => saved.push(s.hash) }),
+    localStorage: { getItem: () => null },
+    MutationObserver: class {
+      observe() {}
+    },
+    CustomEvent: class {},
+    Event: class {},
+    document: {
+      documentElement: { classList: { add() {} }, dataset: {} },
+      body: { classList: { contains: () => false } },
+      querySelector: () => null,
+      addEventListener() {},
+    },
+    addEventListener() {},
+    dispatchEvent: () => true,
+  };
+  ctx.window = ctx;
+  vm.runInNewContext(BRIDGE, ctx);
+  assert.deepEqual(saved, ["#/commit/abc/files/a.js"], "saved when the page loads");
+  history.replaceState(null, "", "#/commit/abc/files/a.js?lines=4-9&blame=1");
+  assert.equal(location.hash, "#/commit/abc/files/a.js?lines=4-9&blame=1", "the address still changes");
+  assert.equal(saved.at(-1), "#/commit/abc/files/a.js?lines=4-9&blame=1", "and the new one is saved");
+});

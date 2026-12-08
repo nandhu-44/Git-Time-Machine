@@ -6,6 +6,14 @@ import type { Repo } from "./git.js";
  */
 export type EditType = "reword" | "author" | "squash" | "drop" | "revert" | "cherry-pick" | "branch" | "tag" | "checkout";
 
+/**
+ * Every kind of edit, in the order the Edit dialog lists them.
+ * @example
+ * if (!EDIT_OPS.includes(type)) throw new Error(`Unknown edit: ${type}`);
+ */
+export const EDIT_OPS: readonly EditType[];
+
+/** What to change, for `planEdit()`. */
 export interface EditOptions {
   type: EditType;
   /** The commit to edit (any revision git understands). */
@@ -23,6 +31,7 @@ export interface EditOptions {
   author?: { name?: string; email?: string; date?: number };
 }
 
+/** An edit worked out by `planEdit()`, ready to preview and apply. */
 export interface EditPlan {
   type: EditType;
   /** The branch that changes, the new branch, or the branch checked out (null for a tag or a detached checkout). */
@@ -56,6 +65,7 @@ export interface EditPlan {
   checkedOut: boolean;
 }
 
+/** What `applyEdit()` did. `id` names its backup, for `undoEdit()`. */
 export interface EditResult {
   id: string;
   branch: string | null;
@@ -63,6 +73,7 @@ export interface EditResult {
   newTip: string | null;
 }
 
+/** An edit made by git-tm, as `listBackups()` lists it. */
 export interface EditBackup extends EditResult {
   op: EditType | "undo";
   /** What the entry did: moved a branch, created or deleted a ref, or switched HEAD. */
@@ -80,11 +91,39 @@ export interface EditBackup extends EditResult {
   canUndo: boolean;
 }
 
-/** Work out an edit without changing anything. Throws GitError (409 with `conflicts` for conflicting drops and reverts). */
+/**
+ * Work out an edit without changing anything. Throws GitError (409 with `conflicts` for conflicting drops and reverts).
+ * @param repo The repository.
+ * @param options What to change.
+ * @example
+ * const plan = await planEdit(repo, { type: "reword", commit: "HEAD~2", message: "Fix the parser" });
+ * console.log(plan.summary, plan.warnings);
+ */
 export function planEdit(repo: Repo, options: EditOptions): Promise<EditPlan>;
-/** Apply a plan: backs up first, then changes things only if they are still as planned (compare-and-swap). */
+/**
+ * Apply a plan: backs up first, then changes things only if they are still as planned (compare-and-swap).
+ * @param repo The repository.
+ * @param plan A plan from planEdit().
+ * @param options `allowPushed` to rewrite commits a remote branch already has.
+ * @example
+ * const plan = await planEdit(repo, { type: "drop", commit: "HEAD~1" });
+ * const { id, newTip } = await applyEdit(repo, plan);
+ */
 export function applyEdit(repo: Repo, plan: EditPlan, options?: { allowPushed?: boolean }): Promise<EditResult>;
-/** Edits made by git-tm, newest first. */
+/**
+ * Edits made by git-tm, newest first.
+ * @param repo The repository.
+ * @example
+ * for (const b of await listBackups(repo)) console.log(b.summary, b.canUndo ? "(can undo)" : "");
+ */
 export function listBackups(repo: Repo): Promise<EditBackup[]>;
-/** Undo an edit, or with `newBranch` restore the old timeline as a new branch. */
+/**
+ * Undo an edit, or with `newBranch` restore the old timeline as a new branch.
+ * @param repo The repository.
+ * @param id The edit's id, from applyEdit() or listBackups().
+ * @param options `newBranch` to keep both: the old history comes back as this new branch.
+ * @example
+ * const { id } = await applyEdit(repo, await planEdit(repo, { type: "drop", commit: "HEAD" }));
+ * await undoEdit(repo, id);
+ */
 export function undoEdit(repo: Repo, id: string, options?: { newBranch?: string }): Promise<{ id?: string; branch: string | null; newTip: string | null }>;

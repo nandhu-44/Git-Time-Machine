@@ -21,7 +21,7 @@
 
 ![Demo: time travel from main to another branch, stepping through every commit on the way, then the history of a few lines of a file back to when they were written](docs/img/demo.gif)
 
-> **Full documentation:** [git-time-machine.js.org](https://git-time-machine.js.org) covers every feature, the VS Code extension, time travel, keyboard shortcuts, troubleshooting and the JavaScript API.
+> **Full documentation:** the [guide](https://git-time-machine.js.org/guide.html) covers every feature, the VS Code extension, time travel, keyboard shortcuts and troubleshooting, and the [API reference](https://git-time-machine.js.org/api.html) every function, method and type of the JavaScript API.
 
 ## Install
 
@@ -36,6 +36,8 @@ Or run it once without installing:
 ```bash
 npx git-tm
 ```
+
+With other package managers: `pnpm add -g git-tm` or `pnpm dlx git-tm`, `bun add -g git-tm` or `bunx git-tm`, and `yarn global add git-tm` (Yarn 1) or `yarn dlx git-tm` (Yarn 2 and newer).
 
 Requires Node.js 18.3 or newer and `git` on your `PATH`.
 
@@ -110,7 +112,7 @@ While it runs, press `o` in the terminal to open the browser, `r` to restart the
 - Travel from any commit, branch or tag to any other, or to your working tree, and see exactly what changes
 - Works in every direction: forward (commits applied), back in time (commits undone), or across branches (back to the common ancestor, then forward)
 - Step through the journey one snapshot at a time with a slider or the arrow keys; the diff updates at each step
-- Pick commits with a searchable picker, with *Time travel* mode in History (click From, then To), from a commit's detail pane, or by shift-clicking a second commit
+- Pick commits with a picker that searches like the search box (text, `author:`, `path:`, a commit id), with *Time travel* mode in History (click From, then To), from a commit's detail pane, or by shift-clicking a second commit
 - *Direct* (`a..b`) or *since branch point* (`a...b`, like a pull request)
 
 **Reflog**
@@ -182,7 +184,7 @@ const trip = await repo.range("v1.0.0", "main");
 console.log(`${trip.addedCount} commits applied, ${trip.removedCount} undone`);
 ```
 
-Entry points: `git-tm`, `git-tm/git`, `git-tm/server`, `git-tm/edit` and `git-tm/graph`. See the [API documentation](https://git-time-machine.js.org/guide.html#api) for every method.
+Entry points: `git-tm`, `git-tm/git`, `git-tm/server`, `git-tm/edit` and `git-tm/graph`. See the [API reference](https://git-time-machine.js.org/api.html) for every function, method and type, with examples.
 
 ## Privacy and safety
 

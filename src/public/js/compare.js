@@ -3,6 +3,7 @@
 
 import { api, html, raw, $, $$, avatar, refBadges, relTime, fullDate, short, plural, empty, errorBox, loading, icons, WORKTREE } from "./ui.js";
 import { mountChanges } from "./diff.js";
+import { pickerSearch } from "./query.js";
 
 const DAY = 86400;
 
@@ -92,60 +93,106 @@ export function createCompare(app) {
   // ---------------------------------------------------------------- commit picker
 
   let pickerSeq = 0;
+  const PICKER_PAGE = 40;
 
   async function openPicker(name) {
     for (const p of $$(".picker", el)) p.hidden = p.dataset.for !== name || !p.hidden;
     const box = $(`.picker[data-for="${name}"]`, el);
     if (box.hidden) return;
-    box.innerHTML = `<input class="picker-search" type="search" placeholder="Search commits, branches, tags" spellcheck="false" aria-label="Search"><div class="picker-list"></div>`;
+    box.innerHTML = `<input class="picker-search" type="search" placeholder="Search: text, author:, path:, or a commit id" spellcheck="false" aria-label="Search commits, branches and tags"><div class="picker-list"></div>`;
     const input = $(".picker-search", box);
     input.focus();
-    input.oninput = () => fillPicker(box, name, input.value.trim());
+    let timer = 0;
+    // Wait for a pause in typing: each search asks git for a page of history.
+    input.oninput = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fillPicker(box, name, input.value), 160);
+    };
     input.onkeydown = (e) => {
+      const items = $$(".picker-item", box);
+      const at = items.findIndex((x) => x.classList.contains("active"));
       if (e.key === "Escape") {
         box.hidden = true;
         e.stopPropagation();
       } else if (e.key === "Enter") {
         e.preventDefault();
-        $(".picker-item", box)?.click();
+        (items[at] || items[0])?.click();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!items.length) return;
+        const next = e.key === "ArrowDown" ? Math.min(items.length - 1, at + 1) : Math.max(0, at - 1);
+        items.forEach((x, i) => x.classList.toggle("active", i === next));
+        items[next].scrollIntoView({ block: "nearest" });
       }
     };
     fillPicker(box, name, "");
   }
 
-  async function fillPicker(box, name, q) {
+  const pickerItem = (x) => html`<button type="button" class="picker-item" data-value="${x.value}">
+      <span class="picker-kind">${raw(x.kind === "tag" ? icons.tag : x.kind === "remote" ? icons.remote : x.kind === "commit" ? icons.dot : icons.branch)}</span>
+      <span class="picker-label">${x.label}</span><span class="muted small picker-sub">${x.sub || ""}</span></button>`;
+  const commitItem = (c) => ({ value: c.hash.slice(0, 12), label: c.subject, sub: `${short(c.hash)} · ${c.author} · ${relTime(c.date)}`, kind: "commit" });
+
+  /**
+   * Fill the picker for a search: matching branches and tags, then commits, with the search box's
+   * syntax (text, author:, path:, file:, code:) or a commit id. `more` adds the next page of commits.
+   */
+  async function fillPicker(box, name, q, { more = false } = {}) {
     const seq = ++pickerSeq;
     const list = $(".picker-list", box);
+    const search = pickerSearch(q);
     const r = app.repo;
-    const lq = q.toLowerCase();
-    const refs = [
-      ...(name === "to" && r.changes ? [{ value: WORKTREE, label: "Working tree", sub: plural(r.changes, "uncommitted change"), kind: "worktree" }] : []),
-      ...r.branches.map((b) => ({ value: b.name, label: b.name, kind: "branch" })),
-      ...r.tags.map((t) => ({ value: t.name, label: t.name, kind: "tag" })),
-      ...r.remotes.map((b) => ({ value: b.name, label: b.name, kind: "remote" })),
-    ]
-      .filter((x) => !lq || x.label.toLowerCase().includes(lq))
-      .slice(0, 8);
-    const item = (x) => html`<button type="button" class="picker-item" data-value="${x.value}">
-        <span class="picker-kind">${raw(x.kind === "tag" ? icons.tag : x.kind === "remote" ? icons.remote : x.kind === "commit" ? icons.dot : icons.branch)}</span>
-        <span class="picker-label">${x.label}</span><span class="muted small">${x.sub || ""}</span></button>`;
-    list.innerHTML = String(html`${refs.map(item)}<div class="picker-sep">Commits</div>${raw(String(loading()))}`);
-    let commits = [];
+    const lq = search.text.toLowerCase();
+    const refs = search.refs
+      ? [
+          ...(name === "to" && r.changes ? [{ value: WORKTREE, label: "Working tree", sub: plural(r.changes, "uncommitted change"), kind: "worktree" }] : []),
+          ...r.branches.map((b) => ({ value: b.name, label: b.name, kind: "branch" })),
+          ...r.tags.map((t) => ({ value: t.name, label: t.name, kind: "tag" })),
+          ...r.remotes.map((b) => ({ value: b.name, label: b.name, kind: "remote" })),
+        ]
+          .filter((x) => !lq || x.label.toLowerCase().includes(lq))
+          .slice(0, 8)
+      : [];
+    const loaded = more ? box._commits || [] : [];
+    const draw = (commits, { busy = false, done = true } = {}) => {
+      const rows = commits.map(commitItem);
+      list.innerHTML = String(html`${refs.map(pickerItem)}<div class="picker-sep">Commits</div>${
+        rows.length ? rows.map(pickerItem) : busy ? "" : html`<div class="picker-none">No matching commits</div>`
+      }${busy ? raw(String(loading())) : !done ? html`<button type="button" class="picker-more">Show more</button>` : ""}`);
+    };
+    if (more) {
+      $(".picker-more", list)?.replaceWith(Object.assign(document.createElement("div"), { innerHTML: String(loading()) }));
+    } else draw([], { busy: true });
+    let commits = loaded;
+    let done = true;
     try {
-      const sha = /^[0-9a-f]{4,64}$/i.test(q);
-      const res = await api("history", { limit: 40, message: q && !sha ? q : undefined });
-      commits = res.commits;
-      if (sha) commits = commits.filter((c) => c.hash.startsWith(q.toLowerCase()));
-      if (sha && !commits.length) {
-        const one = await api("commit", { rev: q }).catch(() => null);
-        if (one) commits = [one.commit];
+      if (search.hash) {
+        const res = await api("history", { limit: PICKER_PAGE });
+        commits = res.commits.filter((c) => c.hash.startsWith(search.hash));
+        if (!commits.length) {
+          const one = await api("commit", { rev: search.hash }).catch(() => null);
+          if (one) commits = [one.commit];
+        }
+      } else {
+        const f = search.filter;
+        const res = await api("history", {
+          limit: PICKER_PAGE,
+          skip: loaded.length || undefined,
+          message: f.message,
+          author: f.author,
+          path: f.path,
+          follow: f.follow ? "1" : undefined,
+          code: f.code,
+        });
+        commits = [...loaded, ...res.commits];
+        done = res.done;
       }
     } catch {
       /* show refs only */
     }
     if (seq !== pickerSeq) return;
-    const rows = commits.map((c) => ({ value: c.hash.slice(0, 12), label: c.subject, sub: `${short(c.hash)} · ${relTime(c.date)}`, kind: "commit" }));
-    list.innerHTML = String(html`${refs.map(item)}<div class="picker-sep">Commits</div>${rows.length ? rows.map(item) : html`<div class="picker-none">No matching commits</div>`}`);
+    box._commits = commits;
+    draw(commits, { done });
   }
 
   function choose(name, value) {
@@ -389,6 +436,10 @@ export function createCompare(app) {
     const t = e.target.closest("[data-act]");
     const f = $(".compare-form", el);
     if (!t) {
+      if (e.target.closest(".picker-more")) {
+        const box = e.target.closest(".picker");
+        return fillPicker(box, box.dataset.for, $(".picker-search", box).value, { more: true });
+      }
       const item = e.target.closest(".picker-item");
       if (item) return choose(item.closest(".picker").dataset.for, item.dataset.value);
       const row = e.target.closest(".mini-row");

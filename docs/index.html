@@ -25,7 +25,8 @@
       <nav class="nav" aria-label="Main">
         <a class="brand" href="./"><img src="logo.svg" width="28" height="28" alt="" /><span>Git Time Machine</span></a>
         <div class="nav-links">
-          <a href="guide.html">Docs</a>
+          <a href="guide.html">Guide</a>
+          <a href="api.html">API</a>
           <a href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm">VS Code</a>
           <a href="https://github.com/nandhu-44/Git-Time-Machine">GitHub</a>
           <a href="https://www.npmjs.com/package/git-tm">npm</a>
@@ -52,7 +53,8 @@
           Using VS Code, Cursor or VSCodium? Install from <a href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm">VS Code Marketplace</a> or <a href="https://open-vsx.org/extension/nandhu-44/git-tm">Open VSX</a>.</p>
         <div class="cta">
           <a class="btn btn-primary" href="https://marketplace.visualstudio.com/items?itemName=nandhu-44.git-tm">Install for VS Code</a>
-          <a class="btn" href="guide.html">Read the docs</a>
+          <a class="btn" href="guide.html">Read the guide</a>
+          <a class="btn" href="api.html">API reference</a>
           <a class="btn" href="https://github.com/nandhu-44/Git-Time-Machine">View on GitHub</a>
         </div>
         <video class="shot" width="1280" height="760" autoplay muted loop playsinline preload="auto" poster="img/poster.jpg" aria-label="Demo: time travel from main to another branch, stepping through every commit on the way, then the history of a few lines of a file back to when they were written">
@@ -63,7 +65,7 @@
       <section class="section wrap">
         <div class="section-head">
           <h2>Everything Git knows, in one fast page</h2>
-          <p>Built on the <code>git</code> you already have. Nothing to configure, nothing to upload. Building your own tool? <a href="guide.html#api">Use it as a JavaScript library</a>.</p>
+          <p>Built on the <code>git</code> you already have. Nothing to configure, nothing to upload. Building your own tool? <a href="api.html">Use it as a JavaScript library</a>.</p>
         </div>
         <div class="features">
           <article class="card">
@@ -142,13 +144,42 @@
       </section>
 
       <section class="section wrap">
+        <div class="split">
+          <div>
+            <h2>A library, too</h2>
+            <p>Everything the interface does is a function you can call from your own scripts: history and diffs, blame and line history, time travel between commits, safe edits with undo, even the whole web interface in your own server.</p>
+            <ul>
+              <li>An ES module with TypeScript declarations.</li>
+              <li>Every function, method and type documented, with examples that are tested.</li>
+              <li>No dependencies, like the CLI.</li>
+            </ul>
+            <p><a href="api.html">Read the API reference →</a></p>
+          </div>
+          <pre><code class="language-js">import { openRepo } from "git-tm";
+
+const repo = await openRepo(".");
+
+// Where were these lines born?
+const { commits } = await repo.lineHistory({
+  path: "src/app.js",
+  start: 40,
+  end: 52,
+});
+
+// What does moving from v1 to main change?
+const trip = await repo.range("v1.0.0", "main");
+console.log(trip.addedCount, "commits applied");</code></pre>
+        </div>
+      </section>
+
+      <section class="section wrap">
         <div class="section-head">
           <h2>Small, private and safe</h2>
           <p>git-tm runs on your machine and only reads your repository, unless you ask it to change history.</p>
         </div>
         <div class="stats">
           <div class="stat"><b>0</b><span>runtime dependencies</span></div>
-          <div class="stat"><b>107 kB</b><span>npm download (375 kB unpacked)</span></div>
+          <div class="stat"><b>126 kB</b><span>npm download (438 kB unpacked)</span></div>
           <div class="stat"><b>127.0.0.1</b><span>only reachable from your machine</span></div>
           <div class="stat"><b>Read-only</b><span>by default; edits only with <code>--edit</code>, always undoable</span></div>
         </div>
@@ -158,7 +189,7 @@
     <footer class="site-footer">
       <div class="wrap">
         <span>Git Time Machine is MIT licensed. Started at <a href="https://fossunited.org/fosshack/2025">FOSS Hack 2025</a>.</span>
-        <span><a href="guide.html">Docs</a> · <a href="https://github.com/nandhu-44/Git-Time-Machine">GitHub</a> · <a href="https://www.npmjs.com/package/git-tm">npm</a></span>
+        <span><a href="guide.html">Guide</a> · <a href="api.html">API</a> · <a href="https://github.com/nandhu-44/Git-Time-Machine">GitHub</a> · <a href="https://www.npmjs.com/package/git-tm">npm</a></span>
       </div>
     </footer>
   </body>

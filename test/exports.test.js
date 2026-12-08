@@ -18,6 +18,7 @@ test("the main entry exposes the public API", () => {
   assert.equal(api.WORKTREE, "WORKTREE");
   assert.equal(api.INDEX, "INDEX");
   assert.equal(api.openRepo, git.openRepo);
+  assert.equal(api.checkRev, git.checkRev, "declared by src/types/index.d.ts (export * from git), so exported too");
   assert.equal(api.createServer, server.createServer);
   assert.equal(api.createApiHandler, server.createApiHandler);
   assert.equal(typeof api.createApiHandler, "function");

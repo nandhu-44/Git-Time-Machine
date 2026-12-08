@@ -38,6 +38,16 @@
   };
   persist();
   window.addEventListener("hashchange", persist);
+  // Picking lines or turning blame on updates the address with replaceState (so the file isn't loaded
+  // again), which fires no hashchange: save after it too, or a restart forgets the picked lines.
+  const replaceState = window.history && window.history.replaceState;
+  if (typeof replaceState === "function") {
+    window.history.replaceState = function (...args) {
+      const result = replaceState.apply(this, args);
+      persist();
+      return result;
+    };
+  }
 
   // VS Code cancels every click on a link in a webview, from a listener on window: an in-page link like
   // "#/compare" only scrolls to an element with that id, so the hash never changes and the tabs, sidebar

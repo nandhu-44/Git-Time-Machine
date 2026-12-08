@@ -171,8 +171,84 @@
     }
   }
 
+  // Install and run commands for each package manager. Every block with one of these commands gets tabs;
+  // picking one switches them all (and inline mentions), and it's remembered across pages.
+  const MANAGERS = ["npm", "pnpm", "yarn", "bun"];
+  const COMMANDS = {
+    "npx git-tm": { npm: "npx git-tm", pnpm: "pnpm dlx git-tm", yarn: "yarn dlx git-tm", bun: "bunx git-tm", note: { yarn: "Yarn 2 or newer." } },
+    "npm install -g git-tm": {
+      npm: "npm install -g git-tm",
+      pnpm: "pnpm add -g git-tm",
+      yarn: "yarn global add git-tm",
+      bun: "bun add -g git-tm",
+      note: { yarn: "Yarn 1. Yarn 2 and newer don't install globally: use yarn dlx git-tm." },
+    },
+    "npm install git-tm": { npm: "npm install git-tm", pnpm: "pnpm add git-tm", yarn: "yarn add git-tm", bun: "bun add git-tm" },
+  };
+  let manager = "npm";
+  try {
+    const saved = localStorage.getItem("gtm-docs-pm");
+    if (MANAGERS.includes(saved)) manager = saved;
+  } catch {}
+
+  function packageManagers() {
+    const blocks = [];
+    for (const code of document.querySelectorAll("pre > code.language-bash")) {
+      const cmd = COMMANDS[code.textContent.trim()];
+      if (!cmd) continue;
+      const pre = code.parentElement;
+      const box = document.createElement("div");
+      box.className = "pm";
+      box.innerHTML = `<div class="pm-tabs" role="tablist" aria-label="Package manager">${MANAGERS.map((m) => `<button type="button" role="tab" data-pm="${m}">${m}</button>`).join("")}</div>`;
+      pre.replaceWith(box);
+      box.append(pre);
+      const note = document.createElement("p");
+      note.className = "pm-note";
+      box.append(note);
+      blocks.push({ box, code, cmd, note });
+    }
+    // Inline mentions (the home page's hint) and the hero's install box follow the choice too.
+    const inline = [...document.querySelectorAll(":not(pre) > code")].map((el) => ({ el, cmd: COMMANDS[el.textContent.trim()] })).filter((x) => x.cmd);
+    const hero = document.querySelector(".install");
+    const heroCmd = hero && COMMANDS[hero.querySelector("code").textContent.trim()];
+    if (heroCmd) {
+      const tabs = document.createElement("div");
+      tabs.className = "pm-tabs pm-hero";
+      tabs.setAttribute("role", "tablist");
+      tabs.setAttribute("aria-label", "Package manager");
+      tabs.innerHTML = MANAGERS.map((m) => `<button type="button" role="tab" data-pm="${m}">${m}</button>`).join("");
+      hero.before(tabs);
+    }
+    if (!blocks.length && !inline.length && !heroCmd) return;
+    const show = (m) => {
+      manager = m;
+      for (const { box, code, cmd, note } of blocks) {
+        code.innerHTML = highlightBash(cmd[m]);
+        note.textContent = cmd.note?.[m] || "";
+        note.hidden = !note.textContent;
+        for (const b of box.querySelectorAll("[data-pm]")) b.setAttribute("aria-selected", String(b.dataset.pm === m));
+      }
+      for (const { el, cmd } of inline) el.textContent = cmd[m];
+      if (heroCmd) {
+        hero.querySelector("code").textContent = heroCmd[m];
+        hero.querySelector("[data-copy]").dataset.copy = heroCmd[m];
+      }
+      for (const b of document.querySelectorAll(".pm-hero [data-pm]")) b.setAttribute("aria-selected", String(b.dataset.pm === m));
+    };
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest(".pm-tabs [data-pm]");
+      if (!b) return;
+      show(b.dataset.pm);
+      try {
+        localStorage.setItem("gtm-docs-pm", b.dataset.pm);
+      } catch {}
+    });
+    show(manager);
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     highlight();
+    packageManagers();
 
     // Respect reduced motion: show the demo's poster instead of playing it.
     const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -243,8 +319,9 @@
       h.append(a);
     }
 
-    // Highlight the current section in the table of contents.
-    const links = new Map([...document.querySelectorAll(".toc a")].map((a) => [a.getAttribute("href").slice(1), a]));
+    // Highlight the current section in the table of contents (or the docs sidebar).
+    const side = document.getElementById("docs-side");
+    const links = new Map([...document.querySelectorAll(".toc a, .docs-nav a")].filter((a) => a.getAttribute("href").startsWith("#")).map((a) => [a.getAttribute("href").slice(1), a]));
     if (links.size && "IntersectionObserver" in window) {
       const visible = new Set();
       const observer = new IntersectionObserver(
@@ -253,6 +330,12 @@
           const first = [...links.keys()].find((id) => visible.has(id));
           if (!first) return;
           for (const [id, a] of links) a.classList.toggle("active", id === first);
+          // Keep the highlighted link in view in a long sidebar, without scrolling the page.
+          const a = links.get(first);
+          if (side && side.scrollHeight > side.clientHeight) {
+            const top = a.offsetTop - side.offsetTop;
+            if (top < side.scrollTop + 48 || top > side.scrollTop + side.clientHeight - 48) side.scrollTop = top - side.clientHeight / 3;
+          }
         },
         { rootMargin: "-80px 0px -65% 0px" },
       );
@@ -260,6 +343,64 @@
         const el = document.getElementById(id);
         if (el) observer.observe(el);
       }
+    }
+
+    // The docs sidebar: filter as you type, Enter goes to the first match, "/" to search, and on small
+    // screens a Contents button that opens it.
+    const filter = document.getElementById("docs-filter");
+    const menu = document.querySelector(".docs-menu");
+    if (side && menu) {
+      menu.addEventListener("click", () => {
+        const open = side.classList.toggle("open");
+        menu.setAttribute("aria-expanded", String(open));
+        if (open) filter?.focus();
+      });
+      side.addEventListener("click", (e) => {
+        if (e.target.closest("a") && side.classList.contains("open")) {
+          side.classList.remove("open");
+          menu.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+    if (side && filter) {
+      const norm = (s) => s.toLowerCase().replace(/[().\s]/g, "");
+      const apply = () => {
+        const q = norm(filter.value);
+        let any = false;
+        for (const group of side.querySelectorAll(".docs-group")) {
+          let shown = 0;
+          for (const li of group.querySelectorAll("li")) {
+            const hit = !q || norm(li.textContent).includes(q) || norm(group.querySelector("p").textContent).includes(q);
+            li.hidden = !hit;
+            if (hit) shown++;
+          }
+          group.hidden = !shown;
+          if (shown) any = true;
+        }
+        side.querySelector(".docs-empty").hidden = any;
+      };
+      filter.addEventListener("input", apply);
+      filter.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          const first = side.querySelector(".docs-group:not([hidden]) li:not([hidden]) a");
+          if (first) location.hash = first.getAttribute("href");
+        } else if (e.key === "Escape") {
+          filter.value = "";
+          apply();
+          filter.blur();
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+        if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          if (menu && getComputedStyle(menu).display !== "none") {
+            side.classList.add("open");
+            menu.setAttribute("aria-expanded", "true");
+          }
+          filter.focus();
+        }
+      });
     }
   });
 })();
