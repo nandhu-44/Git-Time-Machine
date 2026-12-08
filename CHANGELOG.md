@@ -2,7 +2,9 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
-## Unreleased
+## v2.7.0: Function history
+
+_Released 2026-12-08_
 
 #### New
 - **Function history:** when the lines you pick are inside a function, method or class, a second button, *History of `name()`*, follows the whole of it: line history over all of the function's lines, as `git log -L :name:file` does. Functions are found in JavaScript and TypeScript (including methods, arrow functions and class fields), Python, Go, Rust, C and C++, Java, C#, Kotlin, Swift, PHP, Ruby and shell, by their header line and where their body ends. git's own way of finding functions misses indented JavaScript unless a repository sets it up.
