@@ -37,6 +37,8 @@ Or run it once without installing:
 npx git-tm
 ```
 
+With other package managers: `pnpm add -g git-tm` or `pnpm dlx git-tm`, `bun add -g git-tm` or `bunx git-tm`, and `yarn global add git-tm` (Yarn 1) or `yarn dlx git-tm` (Yarn 2 and newer).
+
 Requires Node.js 18.3 or newer and `git` on your `PATH`.
 
 ### VS Code, Cursor, Windsurf & VSCodium

@@ -171,8 +171,84 @@
     }
   }
 
+  // Install and run commands for each package manager. Every block with one of these commands gets tabs;
+  // picking one switches them all (and inline mentions), and it's remembered across pages.
+  const MANAGERS = ["npm", "pnpm", "yarn", "bun"];
+  const COMMANDS = {
+    "npx git-tm": { npm: "npx git-tm", pnpm: "pnpm dlx git-tm", yarn: "yarn dlx git-tm", bun: "bunx git-tm", note: { yarn: "Yarn 2 or newer." } },
+    "npm install -g git-tm": {
+      npm: "npm install -g git-tm",
+      pnpm: "pnpm add -g git-tm",
+      yarn: "yarn global add git-tm",
+      bun: "bun add -g git-tm",
+      note: { yarn: "Yarn 1. Yarn 2 and newer don't install globally: use yarn dlx git-tm." },
+    },
+    "npm install git-tm": { npm: "npm install git-tm", pnpm: "pnpm add git-tm", yarn: "yarn add git-tm", bun: "bun add git-tm" },
+  };
+  let manager = "npm";
+  try {
+    const saved = localStorage.getItem("gtm-docs-pm");
+    if (MANAGERS.includes(saved)) manager = saved;
+  } catch {}
+
+  function packageManagers() {
+    const blocks = [];
+    for (const code of document.querySelectorAll("pre > code.language-bash")) {
+      const cmd = COMMANDS[code.textContent.trim()];
+      if (!cmd) continue;
+      const pre = code.parentElement;
+      const box = document.createElement("div");
+      box.className = "pm";
+      box.innerHTML = `<div class="pm-tabs" role="tablist" aria-label="Package manager">${MANAGERS.map((m) => `<button type="button" role="tab" data-pm="${m}">${m}</button>`).join("")}</div>`;
+      pre.replaceWith(box);
+      box.append(pre);
+      const note = document.createElement("p");
+      note.className = "pm-note";
+      box.append(note);
+      blocks.push({ box, code, cmd, note });
+    }
+    // Inline mentions (the home page's hint) and the hero's install box follow the choice too.
+    const inline = [...document.querySelectorAll(":not(pre) > code")].map((el) => ({ el, cmd: COMMANDS[el.textContent.trim()] })).filter((x) => x.cmd);
+    const hero = document.querySelector(".install");
+    const heroCmd = hero && COMMANDS[hero.querySelector("code").textContent.trim()];
+    if (heroCmd) {
+      const tabs = document.createElement("div");
+      tabs.className = "pm-tabs pm-hero";
+      tabs.setAttribute("role", "tablist");
+      tabs.setAttribute("aria-label", "Package manager");
+      tabs.innerHTML = MANAGERS.map((m) => `<button type="button" role="tab" data-pm="${m}">${m}</button>`).join("");
+      hero.before(tabs);
+    }
+    if (!blocks.length && !inline.length && !heroCmd) return;
+    const show = (m) => {
+      manager = m;
+      for (const { box, code, cmd, note } of blocks) {
+        code.innerHTML = highlightBash(cmd[m]);
+        note.textContent = cmd.note?.[m] || "";
+        note.hidden = !note.textContent;
+        for (const b of box.querySelectorAll("[data-pm]")) b.setAttribute("aria-selected", String(b.dataset.pm === m));
+      }
+      for (const { el, cmd } of inline) el.textContent = cmd[m];
+      if (heroCmd) {
+        hero.querySelector("code").textContent = heroCmd[m];
+        hero.querySelector("[data-copy]").dataset.copy = heroCmd[m];
+      }
+      for (const b of document.querySelectorAll(".pm-hero [data-pm]")) b.setAttribute("aria-selected", String(b.dataset.pm === m));
+    };
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest(".pm-tabs [data-pm]");
+      if (!b) return;
+      show(b.dataset.pm);
+      try {
+        localStorage.setItem("gtm-docs-pm", b.dataset.pm);
+      } catch {}
+    });
+    show(manager);
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     highlight();
+    packageManagers();
 
     // Respect reduced motion: show the demo's poster instead of playing it.
     const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;

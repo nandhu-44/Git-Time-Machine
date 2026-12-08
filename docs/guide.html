@@ -68,7 +68,7 @@
         <p>While it runs, the terminal has shortcuts of its own: <kbd>o</kbd> opens the browser, <kbd>r</kbd> restarts the server, <kbd>h</kbd> lists the keys, and <kbd>q</kbd> or <kbd>Ctrl</kbd>+<kbd>C</kbd> stops the server. They are only active in an interactive terminal, so scripts and CI are unaffected.</p>
 
         <h3 id="git-subcommand">As a Git subcommand</h3>
-        <p>Git runs any program named <code>git-&lt;name&gt;</code> on your <code>PATH</code> as <code>git &lt;name&gt;</code>. npm installs the program as <code>git-tm</code>, so <code>git tm</code> and <code>git-tm</code> are the same thing. These all work:</p>
+        <p>Git runs any program named <code>git-&lt;name&gt;</code> on your <code>PATH</code> as <code>git &lt;name&gt;</code>. Installing the package puts a program named <code>git-tm</code> there, so <code>git tm</code> and <code>git-tm</code> are the same thing. These all work:</p>
         <pre><code class="language-bash">git tm
 git tm ../other-repo
 git -C ../other-repo tm

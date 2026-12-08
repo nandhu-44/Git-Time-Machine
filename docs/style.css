@@ -1310,3 +1310,63 @@ a.tok-type:hover {
   font-size: 18px;
   line-height: 1.6;
 }
+
+/* Package manager tabs on install and run commands: npm, pnpm, yarn, bun. */
+.pm {
+  margin: 14px 0 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--code-bg);
+  overflow: hidden;
+}
+
+.pm pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.pm-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.pm-tabs button {
+  padding: 5px 10px 7px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: 500 13px var(--mono);
+  cursor: pointer;
+}
+
+.pm-tabs button:hover {
+  color: var(--text);
+}
+
+.pm-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.pm-note {
+  margin: 0;
+  padding: 0 16px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* On the home page: small tabs above the install box. */
+.pm-hero {
+  justify-content: center;
+  margin: 0 auto 8px;
+  padding: 0;
+  border: 0;
+}
+
+.pm-hero button {
+  padding: 3px 9px 5px;
+}
