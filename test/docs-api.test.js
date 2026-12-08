@@ -38,7 +38,8 @@ function examples() {
 const body = (code) => code.replace(/^import .*$/gm, "");
 
 test("docs/api.html is up to date with src/types (run node docs/build-api.mjs)", async () => {
-  const current = readFileSync(path.join(ROOT, "docs/api.html"), "utf8");
+  // CRLF on a Windows checkout is still the same page.
+  const current = readFileSync(path.join(ROOT, "docs/api.html"), "utf8").replace(/\r\n/g, "\n");
   assert.ok(current === (await buildApiHtml()), "docs/api.html is out of date: run node docs/build-api.mjs");
 });
 

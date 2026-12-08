@@ -13,6 +13,9 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// Windows checkouts can turn LF into CRLF; the page is the same either way.
+const read = (file) => readFileSync(path.join(ROOT, file), "utf8").replace(/\r\n/g, "\n");
 const SOURCE = "https://github.com/nandhu-44/Git-Time-Machine/blob/main/";
 
 /** The declaration files, with the entry point and implementation each one describes. */
@@ -405,9 +408,9 @@ export async function collect() {
   const modules = new Map();
   for (const m of MODULES) {
     modules.set(m.file, m);
-    decls.push(...parseDts(readFileSync(path.join(ROOT, "src/types", m.file), "utf8"), m.file));
+    decls.push(...parseDts(read(`src/types/${m.file}`), m.file));
   }
-  const indexText = readFileSync(path.join(ROOT, "src/types/index.d.ts"), "utf8");
+  const indexText = read("src/types/index.d.ts");
   const root = await import(pathToFileURL(path.join(ROOT, "src/index.js")).href);
   const rootValues = new Set(Object.keys(root));
   const entryPoints = [{ entry: "git-tm", names: Object.keys(root).sort() }];
