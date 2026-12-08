@@ -3241,12 +3241,66 @@ dialog.help .btn {
     font-size: 12.5px;
   }
 
+  /* No room for a search box next to the tabs: it's a magnifier until tapped, then it covers the whole
+     bar until you leave it. (Tapping anywhere on it focuses the input, which spans it unseen.) */
+  .topbar {
+    position: relative;
+  }
+
   .search {
-    padding: 0 8px;
+    position: relative;
+    flex: none;
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+    cursor: pointer;
   }
 
   .search svg {
+    position: absolute;
+    left: 9px;
+    pointer-events: none;
+  }
+
+  .search input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0 10px 0 32px;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  /* A search is on: show it on the closed magnifier too. */
+  .search:has(input:not(:placeholder-shown)) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .search:focus-within {
+    position: absolute;
+    inset: 50% 0 auto 0;
+    z-index: 40;
+    width: auto;
+    transform: translateY(-50%);
+  }
+
+  .search:focus-within input {
+    opacity: 1;
+    cursor: text;
+  }
+}
+
+/* On the narrowest phones the four tabs need the logo's room; it only links where History does. */
+@media (max-width: 430px) {
+  .topbar .brand {
     display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .tabs a {
+    padding: 4px 4px;
   }
 }
 
@@ -3853,3 +3907,52 @@ html.in-vscode .meta {
   }
 }
 
+
+/* The picker's commit rows show who and when, under the subject; the keyboard's choice; more commits. */
+.picker-item {
+  grid-template-columns: 16px minmax(0, 1fr);
+  row-gap: 1px;
+}
+
+.picker-kind {
+  grid-row: span 2;
+  align-self: start;
+  padding-top: 2px;
+}
+
+.picker-sub {
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-sub:empty {
+  display: none;
+}
+
+.picker-item.active {
+  background: var(--accent-soft);
+}
+
+.picker-more {
+  display: block;
+  width: calc(100% - 8px);
+  margin: 4px;
+  padding: 6px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.picker-more:hover {
+  background: var(--bg-hover);
+}
+
+.picker-item:has(.picker-sub:empty) .picker-kind {
+  grid-row: auto;
+  align-self: center;
+  padding-top: 0;
+}

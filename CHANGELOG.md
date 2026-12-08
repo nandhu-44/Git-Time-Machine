@@ -6,8 +6,15 @@ All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/pa
 
 #### New
 - **Function history:** when the lines you pick are inside a function, method or class, a second button, *History of `name()`*, follows the whole of it: line history over all of the function's lines, as `git log -L :name:file` does. Functions are found in JavaScript and TypeScript (including methods, arrow functions and class fields), Python, Go, Rust, C and C++, Java, C#, Kotlin, Swift, PHP, Ruby and shell, by their header line and where their body ends. git's own way of finding functions misses indented JavaScript unless a repository sets it up.
+- **Time travel picker:** the commit picker next to From and To searches like the search box: text, `author:`, `path:`, `file:`, `code:` or a commit id (it only matched commit messages before). Commits show their author and date, **Show more** goes further back, and the arrow keys and Enter choose.
+- **API reference:** a new [API page](https://git-time-machine.js.org/api.html), generated from the TypeScript declarations: every function, method, constant and type, with its signature, parameters, return type, an example and where it's declared, and a sidebar with search. The declarations gained `@param`, `@returns` and `@example` tags, so editors show the same. The guide moved to the same layout, and the home page has a section on using git-tm as a library.
+
+#### Fixes
+- **JavaScript API:** `checkRev` is exported from `git-tm`, as its type declarations already said. `EDIT_OPS` (from `git-tm/edit`) has a type declaration.
+- **Phones:** the search box was squeezed to an empty sliver next to the tabs. It's a magnifier now that opens across the bar, and shows when a search is on; the bar no longer scrolls sideways.
 
 #### VS Code
+- Lines picked in a file (and blame turned on) come back after VS Code restarts, like the rest of the view.
 - **Open Function History in Git Time Machine:** from the editor's right-click menu or the Command Palette, for the function around the cursor. It uses the language's own outline (the same symbols as the Outline view), and the heuristic above for languages without one. Uncommitted edits are handled as in Open Line History.
 
 ## v2.6.0: Blame before this change

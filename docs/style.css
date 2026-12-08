@@ -921,3 +921,392 @@ html:has(.lightbox[open]) {
     touch-action: pan-x pan-y;
   }
 }
+
+/* ------------------------------------------------------------------ docs: guide and API reference */
+/* A sidebar (search, grouped links) beside the content, like most library docs. api.html is generated
+   by build-api.mjs; guide.html is written by hand in the same layout. */
+
+.docs-page .nav {
+  max-width: 1320px;
+}
+
+.docs {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: 44px;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 28px 20px 80px;
+}
+
+.docs-side {
+  position: sticky;
+  top: 80px;
+  align-self: start;
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+  padding: 2px 6px 24px 2px;
+  font-size: 14px;
+  overscroll-behavior: contain;
+}
+
+.docs-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-bottom: 12px;
+  background: var(--bg);
+}
+
+.docs-search input {
+  width: 100%;
+  height: 36px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.docs-search input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.docs-search kbd {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  pointer-events: none;
+  color: var(--muted);
+}
+
+.docs-group {
+  margin: 0 0 16px;
+}
+
+.docs-group p {
+  margin: 0 0 4px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.docs-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-nav a {
+  display: block;
+  overflow: hidden;
+  padding: 4px 10px;
+  border-radius: 7px;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docs-nav a code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+}
+
+.docs-nav a.sub {
+  padding-left: 24px;
+  color: var(--muted);
+}
+
+.docs-nav a.sub code {
+  font-size: 12.5px;
+}
+
+.docs-nav a:hover {
+  background: var(--elev);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.docs-nav a.active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+:root[data-theme="dark"] .docs-nav a.active {
+  color: var(--accent);
+}
+
+.docs-empty {
+  padding: 0 10px;
+  color: var(--muted);
+}
+
+.docs-main {
+  min-width: 0;
+  max-width: 880px;
+}
+
+.docs-main [id] {
+  scroll-margin-top: 80px;
+}
+
+.docs-menu {
+  display: none;
+}
+
+.docs-generated {
+  margin-top: 48px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* An entry: a function, method, class, constant, interface or type. */
+.api-group > h2 {
+  margin-top: 64px;
+}
+
+.api-item {
+  margin: 18px 0;
+  padding: 18px 22px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.api-item:target {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.api-method {
+  margin-left: 22px;
+  border-left: 3px solid color-mix(in srgb, var(--tok-function) 45%, var(--border));
+}
+
+.api-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+}
+
+.api-head h3 {
+  margin: 0;
+  font: 650 18px/1.3 var(--mono);
+  letter-spacing: -0.01em;
+}
+
+.api-head h3 a {
+  color: var(--text);
+}
+
+.api-src {
+  margin-left: auto;
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+
+.kind {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 700 10.5px/1.6 var(--font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--k, var(--muted));
+  background: color-mix(in srgb, var(--k, var(--muted)) 14%, transparent);
+}
+
+.kind-function,
+.kind-method {
+  --k: var(--tok-function);
+}
+
+.kind-class {
+  --k: var(--accent);
+}
+
+.kind-interface {
+  --k: var(--lane-1);
+}
+
+.kind-type {
+  --k: var(--lane-3);
+}
+
+.kind-constant {
+  --k: var(--lane-2);
+}
+
+.api-item h4 {
+  margin: 20px 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.api-item > p {
+  margin: 10px 0;
+}
+
+.api-item pre {
+  margin: 10px 0 14px;
+}
+
+.api-sig {
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.api-import {
+  padding: 7px 12px;
+  border-style: dashed;
+  background: none;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.tok-type {
+  color: var(--lane-1);
+}
+
+a.tok-type:hover {
+  text-decoration: underline;
+}
+
+.api-table {
+  font-size: 14px;
+}
+
+.api-table td {
+  color: var(--text-2);
+}
+
+/* Types can be long (inline object types): let them wrap, on phones too. */
+.api-item code.type {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.nav-links a {
+  white-space: nowrap;
+}
+
+/* Small phones: the links found on the home page and in the footer give the docs links room. */
+@media (max-width: 480px) {
+  .nav-links a[href*="marketplace.visualstudio.com"],
+  .nav-links a[href*="npmjs.com"] {
+    display: none;
+  }
+}
+
+.api-table tr:target td {
+  background: var(--accent-soft);
+}
+
+.opt {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--elev);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.api-note {
+  color: var(--text-2);
+}
+
+.api-methods {
+  margin: 6px 0 14px;
+  padding: 0;
+  list-style: none;
+  columns: 2;
+  column-gap: 24px;
+  font-size: 14px;
+}
+
+.api-methods li {
+  break-inside: avoid;
+  margin: 0 0 6px;
+}
+
+@media (max-width: 900px) {
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-top: 16px;
+  }
+
+  .docs-side {
+    display: none;
+    position: static;
+    max-height: none;
+    margin-bottom: 16px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+
+  .docs-side.open {
+    display: block;
+  }
+
+  .docs-search {
+    background: var(--panel);
+  }
+
+  .docs-menu {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 14px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    font: 500 14px var(--font);
+    cursor: pointer;
+  }
+
+  .api-method {
+    margin-left: 0;
+  }
+
+  .api-methods {
+    columns: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .api-item {
+    padding: 14px 14px 4px;
+  }
+
+  .api-src {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}
+
+.docs-main .lede {
+  max-width: none;
+  font-size: 18px;
+  line-height: 1.6;
+}

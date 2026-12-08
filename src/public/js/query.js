@@ -34,3 +34,15 @@ export function filterToQuery(f) {
   if (f.message) parts.push(f.message);
   return parts.join(" ");
 }
+
+/**
+ * What a search in the time travel picker asks for: a commit id (abbreviated or full), or the same
+ * filters as the search box (text, author:, path:, file:, code:). `refs` says whether to list matching
+ * branches and tags too: not for author, path or code filters, which only commits can match.
+ */
+export function pickerSearch(q) {
+  const s = String(q ?? "").trim();
+  if (/^[0-9a-f]{4,64}$/i.test(s)) return { hash: s.toLowerCase(), filter: {}, refs: true, text: s };
+  const filter = parseQuery(s);
+  return { hash: null, filter, refs: !(filter.author || filter.path || filter.code), text: filter.message || "" };
+}

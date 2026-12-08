@@ -35,3 +35,14 @@ test("quoted words, prefixes in any case, and colons that aren't prefixes", () =
   assert.deepEqual(parseQuery("author:ada author:bob"), { author: "bob" }, "the last one wins");
   assert.deepEqual(parseQuery('"unterminated quote'), { message: "unterminated quote" });
 });
+
+test("the time travel picker understands commit ids and the search box's filters", async () => {
+  const { pickerSearch } = await import("../src/public/js/query.js");
+  assert.deepEqual(pickerSearch("A1B2c3"), { hash: "a1b2c3", filter: {}, refs: true, text: "A1B2c3" });
+  assert.deepEqual(pickerSearch("  fix login "), { hash: null, filter: { message: "fix login" }, refs: true, text: "fix login" });
+  assert.deepEqual(pickerSearch("author:ada parser"), { hash: null, filter: { author: "ada", message: "parser" }, refs: false, text: "parser" }, "authors only match commits");
+  assert.deepEqual(pickerSearch("file:src/git.js").filter, { path: "src/git.js", follow: true });
+  assert.equal(pickerSearch("code:retry").refs, false);
+  assert.equal(pickerSearch("abc").hash, null, "too short for a commit id: text");
+  assert.deepEqual(pickerSearch(""), { hash: null, filter: {}, refs: true, text: "" });
+});
