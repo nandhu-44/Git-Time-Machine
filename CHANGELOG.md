@@ -2,6 +2,14 @@
 
 All notable changes to git-tm. Each version is on [npm](https://www.npmjs.com/package/git-tm) and has a [GitHub release](https://github.com/nandhu-44/Git-Time-Machine/releases).
 
+## v2.7.1: Function history and blame fixes
+
+_Released 2026-12-08_
+
+#### Fixes
+- **Function history:** very long minified lines are skipped so picking a line in a bundle no longer stalls, and braces in multi-line JavaScript template literals or flush-left lines in Python triple-quoted strings no longer end a function early.
+- **Blame:** stepping back to "before this change" ignores late responses if you already navigated away.
+
 ## v2.7.0: Function history
 
 _Released 2026-12-08_
