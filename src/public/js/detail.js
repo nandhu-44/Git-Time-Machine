@@ -7,6 +7,7 @@ import { detectLanguage, highlightLine } from "./highlight.js";
 import { openEdit } from "./edit.js";
 import { openCommands } from "./commands.js";
 import { formatLineRange, lineRangeLabel, linesHash, fileLinesHash } from "./lines.js";
+import { enclosingFunction } from "./functions.js";
 
 const enc = (p) => p.split("/").map(encodeURIComponent).join("/");
 
@@ -15,6 +16,7 @@ export function renderDetail(pane, app, hash, initial = {}) {
   let commit = null;
   let opts = { tab: "changes", path: "", parent: 0, lines: null, ...initial };
   let anchor = opts.lines?.start ?? null; // where a shift-click range starts
+  let pickedFn = null; // the function around the picked lines, for "History of name()"
   const isWt = hash === WORKTREE;
   // A stash is a commit whose first parent is where it was made; show it as such.
   const stash = (app.repo.stashes || []).find((s) => s.hash === hash) || null;
@@ -216,6 +218,7 @@ export function renderDetail(pane, app, hash, initial = {}) {
       ${blob.binary ? empty("Binary file", "Binary content is not displayed.") : raw(codeTable(lines, bl, path))}
       ${blob.truncated ? html`<div class="diff-note">File truncated (showing the first 2 MB)</div>` : ""}`);
     body._content = blob.content;
+    body._lines = null; // split when needed, for the function around picked lines
     body._blame = bl;
     showLines({ scroll: true });
   }
@@ -243,7 +246,9 @@ export function renderDetail(pane, app, hash, initial = {}) {
     if (!pick) return;
     const before = anchor?.getBoundingClientRect().top;
     pick.innerHTML = r
-      ? String(html`<button class="btn btn-sm btn-primary" data-act="line-history" title="The commits that changed ${lineRangeLabel(r)}">${raw(icons.history)} History of ${lineRangeLabel(r)}</button><button class="icon-btn" data-act="clear-lines" title="Clear (Esc)" aria-label="Clear the picked lines">${raw(icons.close)}</button>`)
+      ? String(html`<button class="btn btn-sm btn-primary" data-act="line-history" title="The commits that changed ${lineRangeLabel(r)}">${raw(icons.history)} History of ${lineRangeLabel(r)}</button>${
+          fnButton(r)
+        }<button class="icon-btn" data-act="clear-lines" title="Clear (Esc)" aria-label="Clear the picked lines">${raw(icons.close)}</button>`)
       : "";
     // In a narrow pane the button wraps the (sticky) bar onto another row, which pushes the code down
     // under the pointer, so a shift-click could land on the wrong line. Chrome and Firefox keep the
@@ -257,6 +262,18 @@ export function renderDetail(pane, app, hash, initial = {}) {
         }),
       );
     }
+  }
+
+  /**
+   * "History of name()": line history over the whole function (or class) around the picked lines.
+   */
+  function fnButton(r) {
+    const body = $(".detail-body", pane);
+    body._lines ??= (body._content ?? "").replace(/\n$/, "").split("\n");
+    pickedFn = enclosingFunction(body._lines, opts.path, r.start, r.end);
+    if (!pickedFn) return "";
+    const range = lineRangeLabel(pickedFn);
+    return html`<button class="btn btn-sm" data-act="function-history" title="The commits that changed ${pickedFn.label}, ${range}">${raw(icons.history)} History of <code>${pickedFn.label}</code></button>`;
   }
 
   /** Click a line number to pick it (again to unpick it); shift-click another to pick the lines between. */
@@ -376,6 +393,9 @@ export function renderDetail(pane, app, hash, initial = {}) {
         return app.navigate(linesHash({ rev: commit.hash, path: opts.path, ...opts.lines }));
       case "clear-lines":
         return setLines(null);
+      case "function-history":
+        if (!pickedFn || !opts.path) return;
+        return app.navigate(linesHash({ rev: commit.hash, path: opts.path, start: pickedFn.start, end: pickedFn.end, fn: pickedFn.label }));
     }
   };
   // Shift-click on line numbers picks a range; without this the browser also selects the text between.

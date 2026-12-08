@@ -104,6 +104,7 @@ While it runs, press `o` in the terminal to open the browser, `r` to restart the
 - View a file at any point in time, with `git blame` alongside, and step back to the version before the change that blame shows
 - File history that follows renames
 - Line history: click a line number (shift-click for a range) to see every commit that changed those lines, newest first, each with just their diff (`git log -L`), following the lines through renames
+- Function history: when the picked lines are inside a function, method or class, follow the whole of it instead (like `git log -L :name:file`)
 
 **Time travel (Compare)**
 - Travel from any commit, branch or tag to any other, or to your working tree, and see exactly what changes

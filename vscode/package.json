@@ -122,6 +122,12 @@
         "icon": "$(history)"
       },
       {
+        "command": "gitTm.openFunctionHistory",
+        "title": "Open Function History in Git Time Machine",
+        "category": "Git Time Machine",
+        "icon": "$(symbol-method)"
+      },
+      {
         "command": "gitTm.openCommit",
         "title": "Open Commit in Git Time Machine",
         "category": "Git Time Machine"
@@ -164,6 +170,11 @@
           "command": "gitTm.openLineHistory",
           "when": "resourceScheme == file",
           "group": "gitTm@2"
+        },
+        {
+          "command": "gitTm.openFunctionHistory",
+          "when": "resourceScheme == file",
+          "group": "gitTm@3"
         }
       ],
       "editor/title/context": [
@@ -180,6 +191,10 @@
         },
         {
           "command": "gitTm.openLineHistory",
+          "when": "editorIsOpen && resourceScheme == file"
+        },
+        {
+          "command": "gitTm.openFunctionHistory",
           "when": "editorIsOpen && resourceScheme == file"
         },
         {
