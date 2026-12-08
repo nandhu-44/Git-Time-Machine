@@ -27,11 +27,16 @@ export const lineRangeLabel = ({ start, end = start }) => (start === end ? `line
 
 /**
  * The route to the history of some lines of a file at a revision. `local` is where the same lines are in
- * the editor, when uncommitted changes have moved them (VS Code).
+ * the editor, when uncommitted changes have moved them (VS Code). `fn` names the function the lines are
+ * (like "load()" or "class Repo"), for the page's title.
  */
-export function linesHash({ rev, path, start, end = start, local = null }) {
-  return `#/lines/${encodeURIComponent(rev)}/${enc(path)}?lines=${formatLineRange({ start, end })}${local ? `&local=${formatLineRange(local)}` : ""}`;
+export function linesHash({ rev, path, start, end = start, local = null, fn = null }) {
+  const q = `lines=${formatLineRange({ start, end })}${local ? `&local=${formatLineRange(local)}` : ""}${fn ? `&fn=${encodeURIComponent(fn)}` : ""}`;
+  return `#/lines/${encodeURIComponent(rev)}/${enc(path)}?${q}`;
 }
+
+/** A function label from a route: shown as text, but kept short and on one line. */
+const functionLabel = (s) => (s && s.length <= 120 && !/[\r\n]/.test(s) ? s : null);
 
 /** The route to a file at a commit, with some of its lines picked, and blame shown with `blame`. */
 export function fileLinesHash(rev, path, range = null, { blame = false } = {}) {
@@ -45,7 +50,7 @@ export function linesRoute(rest, params) {
   const range = parseLineRange(params.get("lines"));
   const path = parts.map(decodePart).join("/");
   if (!rev || !path || !range) return null;
-  return { rev: decodePart(rev), path, ...range, local: parseLineRange(params.get("local")) };
+  return { rev: decodePart(rev), path, ...range, local: parseLineRange(params.get("local")), fn: functionLabel(params.get("fn")) };
 }
 
 /** The lines a diff's new side covers ("@@ -a,b +c,d @@"), to show them in that commit's copy of the file. */
@@ -139,9 +144,9 @@ export function createLines(app) {
     const local = spec.local && (spec.local.start !== r.start || spec.local.end !== r.end) ? spec.local : null;
     head.innerHTML = String(html`
       <a class="lines-back" href="${fileLinesHash(rev, spec.path, r)}" title="Back to the file (Esc)">${raw(icons.file)}<span>${spec.path}</span></a>
-      <h1>History of ${lineRangeLabel(r)}</h1>
-      <p class="muted">In <code>${spec.path}</code> at <a class="sha-link" href="#/commit/${rev}" title="${rev}">${rev === app.repo.head ? "HEAD" : short(rev)}</a>${
-        count ? html` · ${st.done ? "" : "at least "}${plural(count, "commit")} changed ${r.start === r.end ? "it" : "them"}` : ""
+      <h1>History of ${spec.fn ? html`<code class="lines-fn">${spec.fn}</code>` : lineRangeLabel(r)}</h1>
+      <p class="muted">${spec.fn ? `${lineRangeLabel(r).replace(/^l/, "L")} in` : "In"} <code>${spec.path}</code> at <a class="sha-link" href="#/commit/${rev}" title="${rev}">${rev === app.repo.head ? "HEAD" : short(rev)}</a>${
+        count ? html` · ${st.done ? "" : "at least "}${plural(count, "commit")} changed ${spec.fn || r.start === r.end ? "it" : "them"}` : ""
       }</p>
       ${local ? html`<p class="lines-note small">In your editor these are ${lineRangeLabel(local)}. Your uncommitted changes moved them: in the last commit they're ${lineRangeLabel(r)}, where this history starts.</p>` : ""}
       ${count ? html`<div class="changes-bar"><span class="spacer"></span><div class="seg" role="group" aria-label="Diff layout">
@@ -182,11 +187,12 @@ export function createLines(app) {
     const box = $(".lines-status", el);
     if (!box) return;
     const one = spec.start === spec.end;
+    const what = spec.fn ? (spec.fn.startsWith("class ") ? "this class" : "this function") : one ? "this line" : "these lines";
     if (st.error) box.innerHTML = String(html`${errorBox(st.error)}<p><button class="btn btn-sm" data-act="retry">Try again</button></p>`);
     else if (st.busy) box.innerHTML = String(loading(st.commits.length ? "Loading older changes" : "Following the lines back through history"));
-    else if (!st.commits.length) box.innerHTML = String(empty("No history", `No commit changed ${one ? "this line" : "these lines"}.`));
+    else if (!st.commits.length) box.innerHTML = String(empty("No history", `No commit changed ${what}.`));
     else if (!st.done) box.innerHTML = `<button class="btn" data-act="more">Load older changes</button>`;
-    else box.innerHTML = String(html`<p class="lines-end muted small">That's every commit that changed ${one ? "this line" : "these lines"}. The oldest, at the bottom, is where ${one ? "it" : "they"} first appeared.</p>`);
+    else box.innerHTML = String(html`<p class="lines-end muted small">That's every commit that changed ${what}. The oldest, at the bottom, is where ${spec.fn || one ? "it" : "they"} first appeared.</p>`);
   }
 
   function redrawDiffs() {

@@ -29,7 +29,7 @@ test("activates and registers its commands", async () => {
   await ext.activate();
   assert.ok(ext.isActive);
   const commands = await vscode.commands.getCommands(true);
-  for (const c of ["gitTm.open", "gitTm.openFileHistory", "gitTm.openLineHistory", "gitTm.openCompare", "gitTm.openReflog", "gitTm.openInsights", "gitTm.openCommit", "gitTm.openSettings"]) {
+  for (const c of ["gitTm.open", "gitTm.openFileHistory", "gitTm.openLineHistory", "gitTm.openFunctionHistory", "gitTm.openCompare", "gitTm.openReflog", "gitTm.openInsights", "gitTm.openCommit", "gitTm.openSettings"]) {
     assert.ok(commands.includes(c), `${c} is registered`);
   }
 });

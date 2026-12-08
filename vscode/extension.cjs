@@ -405,27 +405,88 @@ async function cmdOpenFileHistory(uri) {
   await openPanel(repo.root, { query: fileHistoryQuery(rel) });
 }
 
-/**
- * The history of the lines selected in the editor (or of editor line `line`, from the inline blame
- * hover). git log -L counts lines in a commit, so the lines are first found in the last commit's copy
- * of the file: an uncommitted edit above them would otherwise make it follow the wrong lines.
- */
+// Not awaited: a message's promise only settles when it's dismissed.
+const say = (msg) => void vscode.window.showInformationMessage(`Git Time Machine: ${msg}`);
+
+/** The editor's selection as 1-based lines; a selection of whole lines ends before the next line. */
+function selectedLines(editor) {
+  const sel = editor.selection;
+  const start = sel.start.line + 1;
+  let end = sel.end.line + 1;
+  if (sel.end.character === 0 && end > start) end--;
+  return { start, end };
+}
+
+/** The history of the lines selected in the editor, or of editor line `line` (from the inline blame hover). */
 async function cmdOpenLineHistory(_uri, line) {
-  // Not awaited: the message's promise only settles when it's dismissed.
-  const say = (msg) => void vscode.window.showInformationMessage(`Git Time Machine: ${msg}`);
   const editor = vscode.window.activeTextEditor;
   const doc = editor?.document;
   if (!doc || doc.uri.scheme !== "file") return say("select some lines in a file to see their history.");
-  let start;
-  let end;
-  if (Number.isSafeInteger(line) && line >= 1 && line <= doc.lineCount) start = end = line;
-  else {
-    const sel = editor.selection;
-    start = sel.start.line + 1;
-    end = sel.end.line + 1;
-    // Selecting whole lines ends the selection at the start of the next line, which isn't picked.
-    if (sel.end.character === 0 && end > start) end--;
+  const { start, end } = Number.isSafeInteger(line) && line >= 1 && line <= doc.lineCount ? { start: line, end: line } : selectedLines(editor);
+  await openHistoryOfLines(doc, start, end);
+}
+
+/**
+ * Function history: line history over the whole function (or class) around the cursor, as
+ * git log -L :name:file does. The language's own symbols find it when the language has any; the web
+ * UI's heuristic (src/public/js/functions.js) does otherwise.
+ */
+async function cmdOpenFunctionHistory() {
+  const editor = vscode.window.activeTextEditor;
+  const doc = editor?.document;
+  if (!doc || doc.uri.scheme !== "file") return say("put the cursor in a function to see its history.");
+  const { start, end } = selectedLines(editor);
+  const fn = (await symbolAround(doc, start, end)) || (await heuristicFunction(doc, start, end));
+  if (!fn) return say("there's no function around the cursor. To follow some lines instead, select them and use Open Line History.");
+  await openHistoryOfLines(doc, fn.start, fn.end, fn.label);
+}
+
+const FUNCTION_KINDS = () => new Set([vscode.SymbolKind.Function, vscode.SymbolKind.Method, vscode.SymbolKind.Constructor]);
+const CLASS_KINDS = () => new Set([vscode.SymbolKind.Class, vscode.SymbolKind.Struct, vscode.SymbolKind.Interface, vscode.SymbolKind.Enum]);
+
+/** The innermost function (else class) symbol holding lines start..end, as { start, end, label }. */
+async function symbolAround(doc, start, end) {
+  let symbols;
+  try {
+    symbols = await vscode.commands.executeCommand("vscode.executeDocumentSymbolProvider", doc.uri);
+  } catch {
+    return null;
   }
+  if (!Array.isArray(symbols) || !symbols.length) return null;
+  const fnKinds = FUNCTION_KINDS();
+  const classKinds = CLASS_KINDS();
+  let fn = null;
+  let cls = null;
+  const visit = (list) => {
+    for (const sym of list) {
+      const range = sym.range || sym.location?.range;
+      if (!range || range.start.line + 1 > start || range.end.line + 1 < end) continue;
+      const lines = { start: range.start.line + 1, end: range.end.line + 1 };
+      // TypeScript reports `const f = () => {}` as a variable: count it when it holds a function.
+      const isFn = fnKinds.has(sym.kind) || ([vscode.SymbolKind.Variable, vscode.SymbolKind.Constant].includes(sym.kind) && lines.end > lines.start && /=>|\bfunction\b/.test(doc.lineAt(range.start.line).text));
+      // Children are inside their parent, so the last match is the innermost.
+      if (isFn) fn = { ...lines, label: `${sym.name.replace(/\(.*$/, "")}()` };
+      else if (classKinds.has(sym.kind)) cls = { ...lines, label: `class ${sym.name}` };
+      if (sym.children?.length) visit(sym.children);
+    }
+  };
+  visit(symbols);
+  return fn || cls;
+}
+
+/** The web UI's guess at the function around the lines, for languages without symbols. */
+async function heuristicFunction(doc, start, end) {
+  const { enclosingFunction } = await import(pathToFileURL(path.join(PUBLIC_DIR, "js", "functions.js")).href);
+  const fn = enclosingFunction(doc.getText().split(/\r?\n/), doc.uri.fsPath.split(path.sep).join("/"), start, end);
+  return fn && { start: fn.start, end: fn.end, label: fn.label };
+}
+
+/**
+ * Open the history of editor lines start..end. git log -L counts lines in a commit, so the lines are
+ * first found in the last commit's copy of the file: an uncommitted edit above them would otherwise
+ * make it follow the wrong lines. `fn` names the function they are, for the page's title.
+ */
+async function openHistoryOfLines(doc, start, end, fn = null) {
   const name = path.basename(doc.uri.fsPath);
   const { openRepo, git } = await core();
   let repo;
@@ -457,9 +518,12 @@ async function cmdOpenLineHistory(_uri, line) {
   if (mapped === undefined) {
     return say(`${name} changed too much since the last commit to find these lines in it. Commit your changes first, or pick the lines in the file in Git Time Machine.`);
   }
-  if (!mapped) return say(`${one ? "This line isn't" : "These lines aren't"} committed yet, so ${one ? "it has" : "they have"} no history.`);
+  if (!mapped) {
+    if (fn) return say(`${fn} isn't committed yet, so it has no history.`);
+    return say(`${one ? "This line isn't" : "These lines aren't"} committed yet, so ${one ? "it has" : "they have"} no history.`);
+  }
   const local = mapped.start !== start || mapped.end !== end ? { start, end } : null;
-  await openPanel(repo.root, { hash: lineHistoryHash({ rev: head, path: rel, ...mapped, local }) });
+  await openPanel(repo.root, { hash: lineHistoryHash({ rev: head, path: rel, ...mapped, local, fn }) });
 }
 
 async function cmdOpenCommit(arg) {
@@ -721,6 +785,7 @@ function activate(context) {
     vscode.commands.registerCommand("gitTm.openInsights", (arg) => cmdOpen(arg, "#/insights")),
     vscode.commands.registerCommand("gitTm.openFileHistory", cmdOpenFileHistory),
     vscode.commands.registerCommand("gitTm.openLineHistory", cmdOpenLineHistory),
+    vscode.commands.registerCommand("gitTm.openFunctionHistory", cmdOpenFunctionHistory),
     vscode.commands.registerCommand("gitTm.openCommit", cmdOpenCommit),
     vscode.commands.registerCommand("gitTm.openSettings", () => vscode.commands.executeCommand("workbench.action.openSettings", "@ext:nandhu-44.git-tm")),
     vscode.window.onDidChangeActiveTextEditor((ed) => {

@@ -14,6 +14,7 @@ Explore your repository's history without leaving the editor: interactive commit
 - **Source Control view:** click the Git Time Machine button in the Source Control title bar.
 - **File history:** right-click any file in the Explorer or an editor and choose *Open File History in Git Time Machine*.
 - **Line history:** select some lines, right-click and choose *Open Line History in Git Time Machine* to see every commit that changed them, each with just their diff. Uncommitted edits are allowed: your selection is matched to the same lines in the last commit first.
+- **Function history:** put the cursor in a function, method or class, right-click and choose *Open Function History in Git Time Machine* to follow the whole of it. It uses your language's own outline when there is one.
 - **Command Palette:** *Git Time Machine: Open Git Time Machine*.
 
 Inside, **Open diff** on any changed file opens it in VS Code's own side-by-side diff editor. The view updates as soon as VS Code's Git sees a change, and open tabs come back after VS Code restarts.

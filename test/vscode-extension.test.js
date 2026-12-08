@@ -88,6 +88,7 @@ function fakeVscode(workspaceRoot) {
     },
     StatusBarAlignment: { Left: 1, Right: 2 },
     ViewColumn: { Active: -1 },
+    SymbolKind: { File: 0, Module: 1, Class: 4, Method: 5, Property: 6, Constructor: 8, Enum: 9, Interface: 10, Function: 11, Variable: 12, Constant: 13, Struct: 22 },
     DecorationRangeBehavior: { ClosedOpen: 1 },
     ConfigurationTarget: { Global: 1, Workspace: 2 },
     window: {
@@ -160,7 +161,7 @@ after(() => {
 });
 
 test("activating registers the commands, views, diff provider and tab restore", () => {
-  for (const c of ["gitTm.open", "gitTm.openFileHistory", "gitTm.openLineHistory", "gitTm.openCompare", "gitTm.openReflog", "gitTm.openInsights", "gitTm.openCommit", "gitTm.openSettings", "gitTm.refreshViews"]) {
+  for (const c of ["gitTm.open", "gitTm.openFileHistory", "gitTm.openLineHistory", "gitTm.openFunctionHistory", "gitTm.openCompare", "gitTm.openReflog", "gitTm.openInsights", "gitTm.openCommit", "gitTm.openSettings", "gitTm.refreshViews"]) {
     assert.ok(registered.commands.has(c), c);
   }
   for (const v of ["gitTm.launcher", "gitTm.scmLauncher", "gitTm.commits", "gitTm.stashes"]) assert.ok(registered.trees.has(v), v);
@@ -253,6 +254,61 @@ test("Open Line History finds the editor's lines in the last commit and opens th
     assert.equal(messages.at(-1), "Git Time Machine: select some lines in a file to see their history.");
     assert.equal(created.length, opened + 1, "none of those opened anything");
   } finally {
+    fake.window.activeTextEditor = undefined;
+  }
+});
+
+test("Open Function History follows the whole function around the cursor", async () => {
+  // A repository of its own, so the commits the other tests list stay as they are.
+  const fdir = path.join(dir, "funcs");
+  mkdirSync(fdir);
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(dir, ".none"), GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "Ada", GIT_AUTHOR_EMAIL: "ada@example.com", GIT_COMMITTER_NAME: "Ada", GIT_COMMITTER_EMAIL: "ada@example.com" };
+  const g = (...a) => execFileSync("git", a, { cwd: fdir, env, encoding: "utf8" }).trim();
+  const code = ["// helpers", "export function outer(a) {", "  const inner = (b) => {", "    return b * 2;", "  };", "  return inner(a);", "}", ""].join("\n");
+  writeFileSync(path.join(fdir, "f.js"), code);
+  g("init", "-q", "-b", "main");
+  g("add", "-A");
+  g("commit", "-q", "-m", "Add helpers");
+  const head = g("rev-parse", "HEAD");
+  const run = registered.commands.get("gitTm.openFunctionHistory");
+  const at = (line) => ({ start: { line, character: 2 }, end: { line, character: 2 } });
+  const edit = (text, selection) =>
+    (fake.window.activeTextEditor = {
+      document: { uri: fake.Uri.file(path.join(fdir, "f.js")), lineCount: text.split("\n").length, getText: () => text, lineAt: (n) => ({ text: text.split("\n")[n] }) },
+      selection,
+    });
+  const exec = fake.commands.executeCommand;
+  try {
+    // Without symbols (a language with no symbol provider): the heuristic finds the innermost function.
+    const opened = created.length;
+    edit(code, at(3));
+    await run();
+    assert.equal(created.length, opened + 1);
+    const panel = created.at(-1);
+    assert.equal(panel.initialHash, `#/lines/${head}/f.js?lines=3-5&fn=inner()`);
+
+    // With symbols (named so only they could give those names). TypeScript reports `const inner = () =>`
+    // as a variable holding a function; the innermost symbol around the cursor wins. Two lines are added
+    // above, uncommitted: the function is found in the editor, then in the commit.
+    const range = (a, b) => ({ start: { line: a, character: 0 }, end: { line: b, character: 1 } });
+    fake.commands.executeCommand = async (id) =>
+      id === "vscode.executeDocumentSymbolProvider"
+        ? [{ name: "outerSym", kind: fake.SymbolKind.Function, range: range(3, 8), children: [{ name: "innerSym", kind: fake.SymbolKind.Constant, range: range(4, 6), children: [] }] }]
+        : undefined;
+    edit(`// a\n// b\n${code}`, at(5));
+    await run();
+    panel.receive({ type: "ready" });
+    assert.deepEqual(panel.sent.at(-1), { type: "navigate", hash: `#/lines/${head}/f.js?lines=3-5&local=5-7&fn=innerSym()` });
+    edit(`// a\n// b\n${code}`, at(7));
+    await run();
+    assert.deepEqual(panel.sent.at(-1), { type: "navigate", hash: `#/lines/${head}/f.js?lines=2-7&local=4-9&fn=outerSym()` }, "outside the inner one");
+
+    fake.commands.executeCommand = exec;
+    edit(code, at(0));
+    await run();
+    assert.match(messages.at(-1), /there's no function around the cursor/);
+  } finally {
+    fake.commands.executeCommand = exec;
     fake.window.activeTextEditor = undefined;
   }
 });

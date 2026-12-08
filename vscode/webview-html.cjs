@@ -61,12 +61,13 @@ function fileHistoryQuery(relPath) {
  * The page's route to the history of some lines of a file at a commit, as linesHash() in
  * src/public/js/lines.js writes it (a browser module, so not loaded here). `relPath` uses "/" as
  * repoRelativePath() gives it; a backslash is part of a name (Linux allows them). `local` is where the
- * same lines are in the editor when uncommitted changes moved them.
+ * same lines are in the editor when uncommitted changes moved them. `fn` names the function they are.
  */
-function lineHistoryHash({ rev, path: relPath, start, end = start, local = null }) {
+function lineHistoryHash({ rev, path: relPath, start, end = start, local = null, fn = null }) {
   const range = (r) => (r.start === (r.end ?? r.start) ? `${r.start}` : `${r.start}-${r.end}`);
   const file = relPath.split("/").map(encodeURIComponent).join("/");
-  return `#/lines/${encodeURIComponent(rev)}/${file}?lines=${range({ start, end })}${local ? `&local=${range(local)}` : ""}`;
+  const q = `lines=${range({ start, end })}${local ? `&local=${range(local)}` : ""}${fn ? `&fn=${encodeURIComponent(fn)}` : ""}`;
+  return `#/lines/${encodeURIComponent(rev)}/${file}?${q}`;
 }
 
 /** realpath that falls back to path.resolve for paths that don't exist (yet). */

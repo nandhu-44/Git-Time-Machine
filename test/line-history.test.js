@@ -200,24 +200,29 @@ test("a line history route survives odd branch and file names", () => {
     const hash = linesHash({ rev, path, start: 3, end: 7, local: { start: 5, end: 9 } });
     const { view, rest, params } = splitHash(hash);
     assert.equal(view, "lines");
-    assert.deepEqual(linesRoute(rest, params), { rev, path, start: 3, end: 7, local: { start: 5, end: 9 } }, path);
+    assert.deepEqual(linesRoute(rest, params), { rev, path, start: 3, end: 7, local: { start: 5, end: 9 }, fn: null }, path);
   }
   const { rest, params } = splitHash(linesHash({ rev: "HEAD", path: "f.txt", start: 2 }));
-  assert.deepEqual(linesRoute(rest, params), { rev: "HEAD", path: "f.txt", start: 2, end: 2, local: null });
+  assert.deepEqual(linesRoute(rest, params), { rev: "HEAD", path: "f.txt", start: 2, end: 2, local: null, fn: null });
   const route = (h) => {
     const s = splitHash(h);
     return linesRoute(s.rest, s.params);
   };
   assert.equal(route("#/lines/HEAD/f.txt"), null, "no lines");
   assert.equal(route("#/lines/HEAD?lines=2"), null, "no path");
+  // The function's name comes back for the title; anything that isn't a short single line is dropped.
+  assert.equal(route(linesHash({ rev: "HEAD", path: "f.js", start: 4, end: 9, fn: "onFileChange()" })).fn, "onFileChange()");
+  assert.equal(route("#/lines/HEAD/f.js?lines=4&fn=a%0Ab").fn, null);
+  assert.equal(route(`#/lines/HEAD/f.js?lines=4&fn=${"x".repeat(121)}`).fn, null);
 });
 
 test("VS Code writes the same line history route as the page, so the page reads it back exactly", () => {
   const { lineHistoryHash } = createRequire(import.meta.url)("../vscode/webview-html.cjs");
   for (const spec of [
-    { rev: "a".repeat(40), path: "src/app.js", start: 3, end: 7, local: { start: 5, end: 9 } },
-    { rev: "feature/x", path: "a b/100% #1?.txt", start: 2, end: 2, local: null },
-    { rev: "HEAD", path: "ünï/çødé.js", start: 1, end: 4, local: { start: 6, end: 6 } },
+    { rev: "a".repeat(40), path: "src/app.js", start: 3, end: 7, local: { start: 5, end: 9 }, fn: null },
+    { rev: "feature/x", path: "a b/100% #1?.txt", start: 2, end: 2, local: null, fn: null },
+    { rev: "HEAD", path: "ünï/çødé.js", start: 1, end: 4, local: { start: 6, end: 6 }, fn: "load()" },
+    { rev: "HEAD", path: "repo.py", start: 3, end: 40, local: null, fn: "class Repo & <Friends>?" },
   ]) {
     assert.equal(lineHistoryHash(spec), linesHash(spec), spec.path);
     const { rest, params } = splitHash(lineHistoryHash(spec));
