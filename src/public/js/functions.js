@@ -74,9 +74,11 @@ const END_BY = { py: "indent", rb: "end" };
 const SQ_STRINGS = new Set(["js", "py", "rb", "sh", "java"]);
 const HASH_COMMENTS = new Set(["py", "rb", "sh"]);
 const MAX_SCAN = 20000; // lines looked through, up or down, so a huge file stays quick
+const MAX_LINE = 2000; // skip minified/data lines so header regexes and string scanning never stall
 
-/** The line's code without strings and comments (so their braces don't count); updates `st.block`. */
+/** The line's code without strings and comments (so their braces don't count); updates `st`. */
 function codeOnly(line, lang, st) {
+  if (line.length > MAX_LINE) return "";
   let s = line;
   let out = "";
   while (s) {
@@ -87,13 +89,29 @@ function codeOnly(line, lang, st) {
       s = s.slice(close + 2);
       continue;
     }
-    const m = (SQ_STRINGS.has(lang) ? /"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|`(?:\\.|[^`\\])*`?|\/\*|\/\/|#/ : /"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])'|\/\*|\/\/|#/).exec(s);
+    if (st.tpl) {
+      const close = /^(?:\\.|[^`\\])*`/.exec(s);
+      if (!close) return out;
+      st.tpl = false;
+      s = s.slice(close[0].length);
+      continue;
+    }
+    const reTok =
+      lang === "js"
+        ? /"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|`|\/\*|\/\/|#/
+        : SQ_STRINGS.has(lang)
+          ? /"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|`(?:\\.|[^`\\])*`?|\/\*|\/\/|#/
+          : /"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])'|\/\*|\/\/|#/;
+    const m = reTok.exec(s);
     if (!m) return out + s;
     out += s.slice(0, m.index);
     const tok = m[0];
     if (tok === "/*") {
       st.block = true;
       s = s.slice(m.index + 2);
+    } else if (tok === "`") {
+      st.tpl = true;
+      s = s.slice(m.index + 1);
     } else if (tok === "//" || (tok === "#" && HASH_COMMENTS.has(lang))) {
       return out;
     } else {
@@ -106,7 +124,7 @@ function codeOnly(line, lang, st) {
 
 /** The last line (0-based) of the brace block a header at `h` opens, or -1 if it opens none. */
 function braceEnd(lines, h, lang) {
-  const st = { block: false };
+  const st = { block: false, tpl: false };
   let depth = 0;
   let parens = 0; // inside the parameter list, a "," doesn't end anything
   let opened = false;
@@ -135,9 +153,38 @@ function braceEnd(lines, h, lang) {
 
 const indentOf = (line) => /^[ \t]*/.exec(line)[0].length;
 
+/** Track Python triple-quoted strings across lines so flush-left lines inside them don't end a block. */
+function scanTriple(line, quote) {
+  if (line.length > MAX_LINE) return quote;
+  for (let k = 0; k < line.length; ) {
+    if (quote) {
+      if (line[k] === "\\") {
+        k += 2;
+      } else if (line.startsWith(quote, k)) {
+        quote = null;
+        k += 3;
+      } else {
+        k++;
+      }
+    } else if (line[k] === "#") {
+      break;
+    } else if (line.startsWith('"""', k) || line.startsWith("'''", k)) {
+      quote = line.slice(k, k + 3);
+      k += 3;
+    } else if (line[k] === '"' || line[k] === "'") {
+      const q = line[k++];
+      while (k < line.length && line[k] !== q) k += line[k] === "\\" ? 2 : 1;
+      if (k < line.length) k++;
+    } else {
+      k++;
+    }
+  }
+  return quote;
+}
+
 /** The last line of a block that ends where the indentation falls back to the header's (Python). */
 function indentEnd(lines, h, lang) {
-  const st = { block: false };
+  const st = { block: false, tpl: false };
   const base = indentOf(lines[h]);
   // The header itself can run over several lines (arguments), until its ":" outside brackets.
   let i = h;
@@ -147,13 +194,21 @@ function indentEnd(lines, h, lang) {
       if ("([{".includes(ch)) depth++;
       else if (")]}".includes(ch)) depth--;
     }
-    if (depth <= 0 && /:\s*$/.test(codeOnly(lines[i], lang, { block: false }))) break;
+    if (depth <= 0 && /:\s*$/.test(codeOnly(lines[i], lang, { block: false, tpl: false }))) break;
   }
   let last = i;
+  let triple = null;
   for (let j = i + 1; j < lines.length && j < h + MAX_SCAN; j++) {
-    if (!lines[j].trim()) continue;
-    if (indentOf(lines[j]) <= base) break;
+    const line = lines[j];
+    if (triple) {
+      last = j;
+      triple = scanTriple(line, triple);
+      continue;
+    }
+    if (!line.trim()) continue;
+    if (indentOf(line) <= base) break;
     last = j;
+    triple = scanTriple(line, null);
   }
   return last;
 }
@@ -170,6 +225,7 @@ function rubyEnd(lines, h) {
 
 function header(lines, i, lang) {
   const line = lines[i];
+  if (line.length > MAX_LINE) return null;
   // "return foo(", "new Foo(", "else if (": statements, not headers, though they look like "type name(".
   if (NOT_NAMES.has(/^\s*([A-Za-z_]\w*)/.exec(line)?.[1])) return null;
   for (const [pattern, kind, closes] of HEADERS[lang] || []) {

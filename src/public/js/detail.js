@@ -314,9 +314,11 @@ export function renderDetail(pane, app, hash, initial = {}) {
     try {
       // Where the line was in the parent: the commit's diff of the file says how far it moved.
       const { patch } = await api("patch", { from: c.previous.hash, to: h, path: c.path || opts.path, oldPath: c.previous.path, context: 0 });
+      if (!alive) return;
       const { line } = lineBefore(patch, bl.orig[n]);
       app.navigate(fileLinesHash(c.previous.hash, c.previous.path, { start: line, end: line }, { blame: true }));
     } catch (err) {
+      if (!alive) return;
       toast(err.message, "error");
       button.disabled = false;
     }

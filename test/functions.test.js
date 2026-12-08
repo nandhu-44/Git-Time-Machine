@@ -195,3 +195,45 @@ test("files in other languages, or without one, have no functions to find", () =
   assert.equal(enclosingFunction(["# Title", "text"], "README.md", 2), null);
   assert.equal(enclosingFunction(["x"], "", 1), null);
 });
+
+test("multi-line JS template literals with braces don't close the function early", () => {
+  const lines = [
+    "function render() {",
+    "  const tpl = `",
+    "    } \\` not the end",
+    "  `;",
+    "  return tpl;",
+    "}",
+  ];
+  const fn = enclosingFunction(lines, "render.js", 5);
+  assert.deepEqual(fn && `${fn.label} ${fn.start}-${fn.end}`, "render() 1-6");
+});
+
+test("Python triple-quoted strings with flush-left lines don't end the function early", () => {
+  const lines = [
+    "def query():",
+    '    sql = """',
+    "SELECT *",
+    "FROM commits",
+    '"""',
+    "    note = '\"\"\"' # \"\"\" not a multi-line string",
+    "    return sql + note",
+    "",
+    "def after():",
+    "    return 1",
+  ];
+  const fn = enclosingFunction(lines, "db.py", 7);
+  assert.deepEqual(fn && `${fn.label} ${fn.start}-${fn.end}`, "query() 1-7");
+  const next = enclosingFunction(lines, "db.py", 10);
+  assert.deepEqual(next && `${next.label} ${next.start}-${next.end}`, "after() 9-10");
+});
+
+test("very long minified lines are skipped without stalling", () => {
+  const hugeJs = `const f = (${"a,".repeat(2000)}b) => {${"x();".repeat(5000)}}`;
+  const hugeC = `${"int ".repeat(2000)}foo(void)`;
+  const t0 = performance.now();
+  assert.equal(enclosingFunction([hugeJs], "bundle.min.js", 1), null);
+  assert.equal(enclosingFunction([hugeC, "{", "  return 0;", "}"], "big.c", 3), null);
+  assert.ok(performance.now() - t0 < 200, "long lines should be skipped immediately");
+});
+
