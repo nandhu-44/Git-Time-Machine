@@ -1370,3 +1370,56 @@ a.tok-type:hover {
 .pm-hero button {
   padding: 3px 9px 5px;
 }
+
+/* Sidebar tones: group names in the accent, links in the text colour, nested links softer and set in
+   along a guide line, and a divider between groups, so the groups read apart at a glance. */
+.docs-group {
+  margin: 0;
+  padding: 14px 0 12px;
+  border-top: 1px solid var(--border);
+}
+
+.docs-search + .docs-nav .docs-group:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+
+.docs-group p {
+  margin-bottom: 6px;
+  color: var(--accent-strong);
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme="dark"] .docs-group p {
+  color: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .docs-group p {
+    color: var(--accent);
+  }
+}
+
+.docs-nav a {
+  color: var(--text);
+}
+
+.docs-nav a code {
+  color: inherit;
+}
+
+.docs-nav a.sub {
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  border-radius: 0 7px 7px 0;
+  color: var(--muted);
+}
+
+.docs-nav a.sub:hover {
+  border-left-color: var(--muted);
+}
+
+.docs-nav a.sub.active {
+  border-left-color: var(--accent);
+}
